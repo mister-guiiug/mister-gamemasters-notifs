@@ -138,9 +138,11 @@ export function texteDe(html) {
       )
       .replace(/<br\s*\/?>/gi, " ")
       // Le Markdown que la fiche accepte, rendu ou non par l'API : liens, gras,
-      // puces en début de ligne.
+      // code en ligne, puces en début de ligne.
       .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
       .replace(/\*\*|__/g, "")
+      // Le code en ligne : « `x` » dans la source, <code>x</code> rendu par l'API.
+      .replace(/`([^`\n]+)`/g, "$1")
       .replace(/^[ \t]*[-*+][ \t]+/gm, "")
       .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
       .replace(/&#([0-9]+);/g, (_, n) => String.fromCodePoint(Number(n)))
@@ -150,7 +152,13 @@ export function texteDe(html) {
       .replace(/&gt;/g, ">")
       .replace(/&amp;/g, "&")
       // Après les entités : une balise que l'API rend échappée (&lt;b&gt;) part aussi.
+      // Une balise en ligne (le lien que l'API pose sur un nom de domaine, le
+      // gras) s'efface sans blanc : « <a>site.fr</a>, » doit rester « site.fr, ».
+      // Elle devient d'abord un repère, ôté une fois toutes les balises parties :
+      // l'effacer d'emblée pourrait recoller une balise à partir de ses morceaux.
+      .replace(/<\/?(?:a|b|strong|em|i|code|span)\b[^>]*>/gi, "\u0001")
       .replace(/<[^>]+>/g, " ")
+      .replace(/\u0001/g, "")
       // Retours à la ligne, <br>, espaces insécables : la mise en forme ne compte pas.
       .replace(/\s+/g, " ")
       .trim()
