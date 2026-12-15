@@ -138,9 +138,11 @@ export function texteDe(html) {
       )
       .replace(/<br\s*\/?>/gi, " ")
       // Le Markdown que la fiche accepte, rendu ou non par l'API : liens, gras,
-      // puces en début de ligne.
+      // code en ligne, puces en début de ligne.
       .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
       .replace(/\*\*|__/g, "")
+      // Le code en ligne : « `x` » dans la source, <code>x</code> rendu par l'API.
+      .replace(/`([^`\n]+)`/g, "$1")
       .replace(/^[ \t]*[-*+][ \t]+/gm, "")
       .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
       .replace(/&#([0-9]+);/g, (_, n) => String.fromCodePoint(Number(n)))

@@ -18,3 +18,10 @@ test("un retour à la ligne rendu en <br> reste un blanc", () => {
 test("le gras rendu en HTML vaut le gras Markdown de la source", () => {
   assert.equal(texteDe("<strong>Prérequis</strong>"), texteDe("**Prérequis**"));
 });
+
+test("le code en ligne rendu par l'API vaut le code Markdown de la source", () => {
+  assert.equal(
+    texteDe("Rien ne sort du navigateur (<code>storage.local</code>). Code source ouvert."),
+    texteDe("Rien ne sort du navigateur (`storage.local`). Code source ouvert."),
+  );
+});
