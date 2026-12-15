@@ -192,3 +192,110 @@ describe("migrer", () => {
     assert.deepEqual(GMN.migrer({}).comptes, [{ storeId: "firefox-default" }]);
   });
 });
+
+describe("catégories", () => {
+  it("suit tout par défaut", () => {
+    assert.deepEqual(GMN.categoriesDe({}), { alertes: true, commentaires: true });
+    assert.deepEqual(GMN.categoriesDe({ categories: { commentaires: false } }), { alertes: true, commentaires: false });
+  });
+
+  it("lit la page filtrée quand une seule catégorie est suivie", () => {
+    const url = (alertes, commentaires) => GMN.urlPourCategories({ alertes, commentaires });
+    assert.equal(url(true, true), "https://thegamemasters.fr/notifications");
+    assert.equal(url(true, false), "https://thegamemasters.fr/notifications?filtre=alertes");
+    assert.equal(url(false, true), "https://thegamemasters.fr/notifications?filtre=commentaires");
+    assert.equal(url(false, false), "https://thegamemasters.fr/notifications");
+  });
+});
+
+describe("dansHeuresCalmes", () => {
+  const a = (h, m = 0) => new Date(2026, 11, 15, h, m);
+  const nuit = { actif: true, debut: "22:00", fin: "08:00" };
+
+  it("passe minuit", () => {
+    assert.equal(GMN.dansHeuresCalmes(a(23, 30), nuit), true);
+    assert.equal(GMN.dansHeuresCalmes(a(3), nuit), true);
+    assert.equal(GMN.dansHeuresCalmes(a(7, 59), nuit), true);
+    assert.equal(GMN.dansHeuresCalmes(a(8), nuit), false);
+    assert.equal(GMN.dansHeuresCalmes(a(21, 59), nuit), false);
+    assert.equal(GMN.dansHeuresCalmes(a(22), nuit), true);
+  });
+
+  it("marche aussi dans la journée", () => {
+    const sieste = { actif: true, debut: "13:00", fin: "14:30" };
+    assert.equal(GMN.dansHeuresCalmes(a(14, 0), sieste), true);
+    assert.equal(GMN.dansHeuresCalmes(a(14, 30), sieste), false);
+    assert.equal(GMN.dansHeuresCalmes(a(12, 59), sieste), false);
+  });
+
+  it("ne fait rien si coupé, mal réglé ou vide", () => {
+    assert.equal(GMN.dansHeuresCalmes(a(23), { ...nuit, actif: false }), false);
+    assert.equal(GMN.dansHeuresCalmes(a(23), undefined), false);
+    assert.equal(GMN.dansHeuresCalmes(a(23), { actif: true, debut: "22:00", fin: "22:00" }), false);
+    assert.equal(GMN.dansHeuresCalmes(a(23), { actif: true, debut: "25:00", fin: "08:00" }), false);
+  });
+});
+
+describe("delaiApresEchecs", () => {
+  it("double à chaque échec, plafonne à une heure", () => {
+    const min = (n) => GMN.delaiApresEchecs(n, 2) / 60_000;
+    assert.equal(min(0), 0);
+    assert.equal(min(1), 4);
+    assert.equal(min(2), 8);
+    assert.equal(min(4), 32);
+    assert.equal(min(5), 60);
+    assert.equal(min(40), 60);
+  });
+
+  it("n'attend jamais moins que l'intervalle choisi", () => {
+    assert.equal(GMN.delaiApresEchecs(1, 45) / 60_000, 60);
+  });
+
+  it("tient pour échec ce qui ne répond pas, pas une déconnexion", () => {
+    assert.equal(GMN.estEchec("erreur"), true);
+    assert.equal(GMN.estEchec("verification"), true);
+    assert.equal(GMN.estEchec("hors-ligne"), true);
+    assert.equal(GMN.estEchec("deconnecte"), false);
+    assert.equal(GMN.estEchec("ok"), false);
+  });
+});
+
+describe("lienMarchand", () => {
+  const deal = doc(lire("deal.html"));
+
+  it("lit le marchand du détail d'une alerte", () => {
+    assert.equal(GMN.marchandDuDetail("Darty · 649.99 €"), "Darty");
+    assert.equal(GMN.marchandDuDetail("Une réponse à ton commentaire"), null);
+    assert.equal(GMN.marchandDuDetail(undefined), null);
+  });
+
+  it("trouve le lien quand le nom est écrit pareil", () => {
+    assert.match(GMN.lienMarchand(deal, "Darty"), /darty\.com/);
+  });
+
+  it("trouve le lien quand le site l'écrit autrement (« Rueducommerce » / « Rue du Commerce »)", () => {
+    assert.match(GMN.lienMarchand(deal, "Rueducommerce"), /rueducommerce\.fr/);
+  });
+
+  it("ignore les accents et la casse", () => {
+    assert.match(GMN.lienMarchand(deal, "electro depot"), /electrodepot\.fr/);
+  });
+
+  it("prend la fiche produit, pas « Panier » ni « Autre lien »", () => {
+    assert.match(GMN.lienMarchand(deal, "Fnac"), /fnac\.com\/a21985466/);
+    assert.match(GMN.lienMarchand(deal, "Cultura"), /search_query/);
+  });
+
+  it("reconnaît le marchand par son adresse /marchand/ quand le texte ne dit rien", () => {
+    assert.equal(GMN.lienMarchand(deal, "Auchan"), "https://www.auchan.fr/");
+  });
+
+  it("rend null pour un marchand absent du deal, ou un nom trop court", () => {
+    assert.equal(GMN.lienMarchand(deal, "Amazon"), null);
+    assert.equal(GMN.lienMarchand(deal, "Fn"), null);
+  });
+
+  it("ne suit pas un lien non sponsorisé (applications, pages du site)", () => {
+    assert.equal(GMN.lienMarchand(deal, "iPhone"), null);
+  });
+});

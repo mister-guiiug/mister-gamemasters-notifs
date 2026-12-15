@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Gamemasters : notifications",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Les notifications de thegamemasters.fr (retours en stock, baisses de prix, commentaires) sur le bureau, pour un ou plusieurs comptes, un par conteneur Firefox.",
   "browser_specific_settings": {
     "gecko": {

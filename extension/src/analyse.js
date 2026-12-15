@@ -193,9 +193,117 @@
     return { titre, message: lignes.join("\n") || "Nouvelle notification" };
   }
 
+  // ---------- catégories ----------
+
+  /** Ce que suit un compte : par défaut, tout. */
+  function categoriesDe(compte) {
+    const c = compte?.categories ?? {};
+    return { alertes: c.alertes !== false, commentaires: c.commentaires !== false };
+  }
+
+  /** La page à lire pour ces catégories : les deux → tout ; une seule → son filtre ; aucune → tout (pour le badge). */
+  function urlPourCategories(categories) {
+    const { alertes, commentaires } = categories;
+    if (alertes && !commentaires) return `${ORIGINE}/notifications?filtre=alertes`;
+    if (commentaires && !alertes) return `${ORIGINE}/notifications?filtre=commentaires`;
+    return `${ORIGINE}/notifications`;
+  }
+
+  // ---------- heures calmes ----------
+
+  /** "22:30" → 1350 minutes, ou null. */
+  function minutesDuJour(hhmm) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm ?? ""));
+    if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+
+  /**
+   * Vrai si `date` tombe dans les heures calmes. La plage peut passer minuit
+   * (22:00 → 08:00) ; début = fin veut dire « jamais ».
+   * @param {Date} date
+   * @param {{actif?: boolean, debut?: string, fin?: string} | undefined} calme
+   */
+  function dansHeuresCalmes(date, calme) {
+    if (!calme?.actif) return false;
+    const debut = minutesDuJour(calme.debut);
+    const fin = minutesDuJour(calme.fin);
+    if (debut === null || fin === null || debut === fin) return false;
+    const t = date.getHours() * 60 + date.getMinutes();
+    return debut < fin ? t >= debut && t < fin : t >= debut || t < fin;
+  }
+
+  // ---------- espacement après un échec ----------
+
+  const ATTENTE_MAX_MINUTES = 60;
+
+  /** Le délai avant de réessayer un compte après `echecs` échecs d'affilée, en millisecondes. */
+  function delaiApresEchecs(echecs, minutes) {
+    if (!echecs || echecs < 1) return 0;
+    const attente = Math.min(minutes * 2 ** echecs, ATTENTE_MAX_MINUTES);
+    return Math.max(attente, minutes) * 60_000;
+  }
+
+  /** Un état qui vaut un échec : le site ne répond pas, ou bloque. */
+  const estEchec = (etat) => etat === "erreur" || etat === "verification" || etat === "hors-ligne";
+
+  // ---------- lien direct vers le marchand ----------
+
+  /** « Rue du Commerce », « rue-du-commerce », « Rueducommerce » → « rueducommerce ». */
+  const normaliser = (s) =>
+    String(s ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+
+  /** Le marchand d'un détail « Darty · 649.99 € », ou null. */
+  function marchandDuDetail(detail) {
+    const [nom, reste] = String(detail ?? "").split(" · ");
+    if (reste === undefined || !nom.trim()) return null;
+    return nom.trim();
+  }
+
+  const memeMarchand = (a, b) => a.length >= 3 && b.length >= 3 && (a === b || a.startsWith(b) || b.startsWith(a));
+
+  /**
+   * Sur la page d'un deal, le lien sortant vers le marchand nommé, ou null.
+   * Chaque lien sortant (rel « sponsored ») suit un lien /marchand/<slug> ; on
+   * compare au texte du lien ET au slug, le site n'écrivant pas le nom pareil
+   * dans la notification (« Rueducommerce ») et sur le deal (« Rue du Commerce »).
+   * Le premier qui va bien gagne : « Panier » et « Autre lien » viennent après.
+   * @param {Document} doc
+   * @param {string} marchand
+   */
+  function lienMarchand(doc, marchand) {
+    const cible = normaliser(marchand);
+    if (cible.length < 3) return null;
+    let slug = "";
+    for (const a of doc.querySelectorAll("main a[href]")) {
+      const href = a.getAttribute("href");
+      if (href.startsWith("/marchand/")) {
+        slug = normaliser(href.slice("/marchand/".length));
+        continue;
+      }
+      const rel = (a.getAttribute("rel") ?? "").split(/\s+/);
+      if (!rel.includes("sponsored") || !/^https:\/\//.test(href)) continue;
+      if (memeMarchand(normaliser(texte(a)), cible) || memeMarchand(slug, cible)) return href;
+    }
+    return null;
+  }
+
   const api = {
     ORIGINE,
     MEMOIRE,
+    categoriesDe,
+    urlPourCategories,
+    minutesDuJour,
+    dansHeuresCalmes,
+    delaiApresEchecs,
+    estEchec,
+    normaliser,
+    marchandDuDetail,
+    lienMarchand,
     lirePage,
     lirePseudo,
     lireSetCookie,

@@ -57,6 +57,19 @@ function ouvrir(url, storeId) {
   window.close();
 }
 
+function ouvrirItem(item, storeId) {
+  // Le fond va chercher le lien du marchand : on attend avant de fermer.
+  envoyer({ type: "ouvrirItem", id: item.id, storeId }).finally(() => window.close());
+}
+
+function dans(ms) {
+  const minutes = Math.max(1, Math.round((ms - Date.now()) / 60_000));
+  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+}
+
+/** Une note sous un compte, gardée entre deux rafraîchissements de la fenêtre. */
+const notes = new Map();
+
 function carte(compte) {
   const nom = compte.pseudo || (compte.etat === "ok" ? "Compte" : "Compte à connecter");
   const ok = compte.etat === "ok";
@@ -65,8 +78,26 @@ function carte(compte) {
     if (typeof compte.nonLues === "number") statut += compte.nonLues ? ` · ${compte.nonLues} non lue(s)` : " · tout est lu";
     statut += ` · vérifié ${ilYa(compte.verifieA)}`;
   }
+  if (compte.prochainA && compte.prochainA > Date.now()) {
+    statut += ` · ${compte.echecs} échec(s), nouvel essai dans ${dans(compte.prochainA)}`;
+  }
+  if (compte.enAttente) statut += ` · ${compte.enAttente} gardée(s) pour la fin des heures calmes`;
 
   const boutons = [];
+  if (ok && compte.nonLues > 0) {
+    boutons.push(
+      action(
+        "Tout lu",
+        async () => {
+          const r = await envoyer({ type: "toutLu", storeId: compte.storeId });
+          if (r?.apres > 0) notes.set(compte.storeId, `Le site en compte encore ${r.apres} non lue(s).`);
+          else notes.delete(compte.storeId);
+          afficher(r?.etat ?? (await envoyer({ type: "etat" })));
+        },
+        "Marquer toutes les notifications comme lues sur le site",
+      ),
+    );
+  }
   if (ok) {
     boutons.push(action("Toutes", async () => ouvrir(`${GMN.ORIGINE}/notifications`, compte.storeId), "Ouvrir la page des notifications"));
     boutons.push(
@@ -79,7 +110,7 @@ function carte(compte) {
   } else if (compte.etat !== "conteneur" && compte.etat !== "permission") {
     boutons.push(
       action(
-        compte.etat === "verification" ? "Ouvrir le site" : "Se connecter",
+        compte.etat === "deconnecte" || !compte.etat ? "Se connecter" : "Ouvrir le site",
         async () => {
           await envoyer({ type: "connecter", storeId: compte.storeId });
           window.close();
@@ -105,7 +136,7 @@ function carte(compte) {
             href: item.lien,
             onclick: (e) => {
               e.preventDefault();
-              ouvrir(item.lien, compte.storeId);
+              ouvrirItem(item, compte.storeId);
             },
           },
           item.image ? el("img", { src: item.image, alt: "", loading: "lazy" }) : null,
@@ -136,15 +167,50 @@ function carte(compte) {
       el("div", { className: "actions" }, ...boutons),
     ),
     el("p", { className: "statut", textContent: statut }),
+    notes.has(compte.storeId) ? el("p", { className: "note", textContent: notes.get(compte.storeId) }) : null,
+    compte.etat === "conteneur" ? null : categories(compte),
     liste.children.length ? liste : null,
   );
   section.style.setProperty("--couleur", compte.conteneur?.couleur ?? "#8f8f9d");
   return section;
 }
 
+/** Les deux cases « Alertes » et « Commentaires » d'un compte. */
+function categories(compte) {
+  const cases = {};
+  const changer = async () => {
+    Object.values(cases).forEach((c) => (c.disabled = true));
+    afficher(
+      await envoyer({
+        type: "categories",
+        storeId: compte.storeId,
+        categories: { alertes: cases.alertes.checked, commentaires: cases.commentaires.checked },
+      }),
+    );
+  };
+  const choix = (cle, libelle, titre) => {
+    cases[cle] = el("input", { type: "checkbox", checked: compte.categories?.[cle] !== false });
+    cases[cle].addEventListener("change", changer);
+    return el("label", { title: titre }, cases[cle], libelle);
+  };
+  return el(
+    "div",
+    { className: "categories", role: "group", ariaLabel: "Quoi notifier" },
+    el("span", { textContent: "Notifier :" }),
+    choix("alertes", "🔔 Alertes", "Retours en stock, baisses de prix"),
+    choix("commentaires", "💬 Commentaires", "Réponses et mentions"),
+  );
+}
+
 function afficher(etat) {
   if (!etat) return;
   $("minutes").value = String(etat.minutes ?? 2);
+  $("clic").value = etat.clic ?? "deal";
+  $("calme-actif").checked = !!etat.calme?.actif;
+  $("calme-debut").value = etat.calme?.debut ?? "22:00";
+  $("calme-fin").value = etat.calme?.fin ?? "08:00";
+  $("calme").hidden = !etat.calmeMaintenant;
+  $("calme").textContent = `🌙 Heures calmes jusqu'à ${etat.calme?.fin ?? ""} : les notifications attendent.`;
   $("autoriser").hidden = !etat.comptes.some((c) => c.etat === "permission");
   $("comptes").replaceChildren(
     ...(etat.comptes.length ? etat.comptes.map(carte) : [el("p", { className: "vide", textContent: "Aucun compte suivi : ajoutes-en un ci-dessous." })]),
@@ -171,6 +237,14 @@ $("autoriser").addEventListener("click", async () => {
   if (await browser.permissions.request({ origins: ORIGINES })) verifier();
 });
 $("minutes").addEventListener("change", (e) => browser.storage.local.set({ minutes: Number(e.target.value) }));
+$("clic").addEventListener("change", (e) => browser.storage.local.set({ clic: e.target.value }));
+async function enregistrerCalme() {
+  const calme = { actif: $("calme-actif").checked, debut: $("calme-debut").value, fin: $("calme-fin").value };
+  if (!calme.debut || !calme.fin) return;
+  await browser.storage.local.set({ calme });
+  afficher(await envoyer({ type: "etat" }));
+}
+for (const id of ["calme-actif", "calme-debut", "calme-fin"]) $(id).addEventListener("change", enregistrerCalme);
 $("ajout").addEventListener("submit", async (e) => {
   e.preventDefault();
   await envoyer({ type: "ajouter", storeId: $("conteneur").value || undefined });

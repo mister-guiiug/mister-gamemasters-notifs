@@ -107,14 +107,6 @@ li img {
   font-weight: 600;
   color: var(--accent);
 }
-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
-  color: var(--doux);
-}
 #comptes {
   display: grid;
   gap: 10px;
@@ -127,11 +119,12 @@ footer {
 }
 .compte .entete {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 .qui {
-  flex: 1;
+  flex: 1 1 9em;
   min-width: 0;
   display: grid;
 }
@@ -179,4 +172,61 @@ footer {
   margin: 4px 0 0;
   font-size: 11px;
   color: var(--doux);
+}
+.categories {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+.categories label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.note {
+  margin: -2px 0 6px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.bandeau {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--carte);
+  color: var(--doux);
+}
+#reglages {
+  margin-top: 12px;
+  border-top: 1px solid var(--ligne);
+  padding-top: 8px;
+}
+#reglages summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.reglage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+fieldset {
+  margin: 10px 0 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--ligne);
+  border-radius: 10px;
+}
+legend label {
+  font-weight: 600;
+}
+fieldset .ligne label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+fieldset:has(#calme-actif:not(:checked)) .ligne {
+  opacity: 0.55;
 }

@@ -24,6 +24,9 @@ const MINUTES_DEFAUT = 2;
 const PAR_LOT = 3;
 const MARQUE = "x-gmn-compte";
 const ICONE = browser.runtime.getURL("icons/icone-96.png");
+const CALME_DEFAUT = { actif: false, debut: "22:00", fin: "08:00" };
+/** Ce qu'on garde au plus pendant les heures calmes, par compte. */
+const EN_ATTENTE_MAX = 50;
 
 // ---------- stockage : une file, pour que deux passages ne s'écrasent pas ----------
 
@@ -118,9 +121,21 @@ async function ecrireCookie(storeId, cookie) {
   }
 }
 
-function lirePageDuCompte(storeId) {
-  if (storeId === DEFAUT) return fetch(PAGE, { credentials: "include", cache: "no-store" });
-  return fetch(PAGE, { credentials: "omit", cache: "no-store", headers: { [MARQUE]: storeId } });
+/** Une requête au site avec la session du compte (les cookies de son conteneur). */
+function requeteCompte(storeId, url, options = {}) {
+  if (storeId === DEFAUT) return fetch(url, { credentials: "include", cache: "no-store", ...options });
+  return fetch(url, { credentials: "omit", cache: "no-store", ...options, headers: { [MARQUE]: storeId } });
+}
+
+const lireDoc = async (reponse) => new DOMParser().parseFromString(await reponse.text(), "text/html");
+
+async function reglages() {
+  const { minutes = MINUTES_DEFAUT, calme = CALME_DEFAUT, clic = "deal" } = await browser.storage.local.get([
+    "minutes",
+    "calme",
+    "clic",
+  ]);
+  return { minutes, calme, clic };
 }
 
 // ---------- vérification ----------
@@ -131,10 +146,16 @@ async function planifier() {
   browser.alarms.create(ALARME, { periodInMinutes: minutes, delayInMinutes: 0.1 });
 }
 
-function verifierTout() {
+/**
+ * @param {boolean} forcer vrai sur un clic : ignore l'attente après un échec.
+ */
+function verifierTout(forcer = false) {
   return enFile(async () => {
     const comptes = await lireComptes();
-    for (const compte of comptes) await verifierUn(compte.storeId);
+    for (const compte of comptes) {
+      if (!forcer && compte.prochainA && compte.prochainA > Date.now()) continue;
+      await verifierUn(compte.storeId);
+    }
     await majBadge();
     return etatPourFenetre();
   });
@@ -153,6 +174,10 @@ async function verifierUn(storeId) {
   const avant = comptes.find((c) => c.storeId === storeId);
   if (!avant) return;
 
+  const { minutes, calme } = await reglages();
+  const categories = GMN.categoriesDe(avant);
+  const suivies = categories.alertes || categories.commentaires;
+
   let etat;
   let page = null;
   if (!(await browser.permissions.contains({ origins: ORIGINES }))) {
@@ -161,7 +186,7 @@ async function verifierUn(storeId) {
     etat = "conteneur";
   } else {
     try {
-      const reponse = await lirePageDuCompte(storeId);
+      const reponse = await requeteCompte(storeId, GMN.urlPourCategories(categories));
       const html = reponse.ok ? await reponse.text() : "";
       if (html) page = GMN.lirePage(new DOMParser().parseFromString(html, "text/html"));
       etat = GMN.classer(
@@ -173,11 +198,18 @@ async function verifierUn(storeId) {
     }
   }
 
-  const changements = { etat, verifieA: Date.now() };
+  const maintenant = Date.now();
+  const echecs = GMN.estEchec(etat) ? (avant.echecs ?? 0) + 1 : 0;
+  const changements = {
+    etat,
+    verifieA: maintenant,
+    echecs,
+    prochainA: echecs ? maintenant + GMN.delaiApresEchecs(echecs, minutes) : null,
+  };
   let aNotifier = [];
   if (etat === "ok") {
     const tri = GMN.nouveautes(page.items, avant.vus ?? null);
-    aNotifier = tri.nouvelles;
+    aNotifier = suivies ? tri.nouvelles : [];
     Object.assign(changements, {
       vus: tri.vus,
       derniers: page.items.slice(0, 15),
@@ -187,9 +219,24 @@ async function verifierUn(storeId) {
       deconnexionVoulue: false,
     });
   }
+
+  // Heures calmes : on garde, on rendra au réveil. Le badge, lui, continue.
+  const calmeMaintenant = GMN.dansHeuresCalmes(new Date(maintenant), calme);
+  const gardees = avant.enAttente ?? [];
+  if (calmeMaintenant) {
+    if (aNotifier.length) {
+      const ids = new Set(gardees.map((i) => i.id));
+      changements.enAttente = [...aNotifier.filter((i) => !ids.has(i.id)), ...gardees].slice(0, EN_ATTENTE_MAX);
+    }
+    aNotifier = [];
+  } else if (gardees.length) {
+    const ids = new Set(aNotifier.map((i) => i.id));
+    aNotifier = [...aNotifier, ...gardees.filter((i) => !ids.has(i.id))];
+    changements.enAttente = [];
+  }
   const compte = await majCompte(storeId, changements);
 
-  if (etat === "deconnecte" && avant.etat === "ok" && !avant.deconnexionVoulue) {
+  if (etat === "deconnecte" && avant.etat === "ok" && !avant.deconnexionVoulue && !calmeMaintenant) {
     await browser.notifications.create(`gmn|deconnecte|${storeId}`, {
       type: "basic",
       iconUrl: ICONE,
@@ -258,7 +305,7 @@ async function notifier(compte, items, plusieurs) {
 browser.notifications.onClicked.addListener(async (id) => {
   await browser.notifications.clear(id);
   const [, genre, storeId, itemId] = id.split("|");
-  if (genre === "item") return ouvrir(`${ORIGINE}/notifications/ouvrir/${itemId}`, storeId);
+  if (genre === "item") return ouvrirItem(storeId, itemId);
   if (genre === "deconnecte") return connecter(storeId);
   return ouvrir(PAGE, storeId);
 });
@@ -275,17 +322,19 @@ async function majBadge() {
 
 /** Ce que la fenêtre affiche : les comptes, avec le nom et la couleur de leur conteneur. */
 async function etatPourFenetre() {
-  const [comptes, { minutes = MINUTES_DEFAUT }] = await Promise.all([
-    lireComptes(),
-    browser.storage.local.get("minutes"),
-  ]);
+  const [comptes, { minutes, calme, clic }] = await Promise.all([lireComptes(), reglages()]);
   const conteneurs = await browser.contextualIdentities.query({}).catch(() => []);
   const parId = new Map(conteneurs.map((c) => [c.cookieStoreId, c]));
   return {
     minutes,
+    calme,
+    clic,
+    calmeMaintenant: GMN.dansHeuresCalmes(new Date(), calme),
     comptes: comptes.map((c) => ({
       ...c,
       vus: undefined,
+      categories: GMN.categoriesDe(c),
+      enAttente: (c.enAttente ?? []).length,
       conteneur:
         c.storeId === DEFAUT
           ? { nom: "Conteneur par défaut", couleur: "#8f8f9d" }
@@ -306,6 +355,57 @@ async function ouvrir(url, storeId = DEFAUT) {
   await browser.tabs.create({ url, cookieStoreId: storeId });
   await enFile(() => majCompte(storeId, { nouvelles: 0 }));
   await majBadge();
+}
+
+/**
+ * Ouvre une notification : la page du deal, ou directement le marchand si le
+ * réglage le demande et que le deal le propose. Dans les deux cas la
+ * notification passe en lue sur le site (c'est /notifications/ouvrir qui le fait).
+ */
+async function ouvrirItem(storeId, itemId) {
+  const lien = `${ORIGINE}/notifications/ouvrir/${encodeURIComponent(itemId)}`;
+  const { clic } = await reglages();
+  if (clic !== "marchand") return ouvrir(lien, storeId);
+
+  const comptes = await lireComptes();
+  const compte = comptes.find((c) => c.storeId === storeId);
+  const item = [...(compte?.derniers ?? []), ...(compte?.enAttente ?? [])].find((i) => i.id === itemId);
+  const marchand = GMN.marchandDuDetail(item?.detail);
+  try {
+    const reponse = await requeteCompte(storeId, lien);
+    const deal = reponse.ok && new URL(reponse.url).origin === ORIGINE ? reponse.url : lien;
+    const sortant = marchand && reponse.ok ? GMN.lienMarchand(await lireDoc(reponse), marchand) : null;
+    return ouvrir(sortant ?? deal, storeId);
+  } catch {
+    return ouvrir(lien, storeId);
+  }
+}
+
+/**
+ * Marque lues les notifications non lues d'un compte. Le site n'a pas de bouton
+ * pour ça (seulement « Tout supprimer ») ; mais ouvrir une notification la marque
+ * lue : on ouvre donc, en tâche de fond, les N plus récentes. D'abord sans suivre
+ * la redirection vers le deal ; si le site n'en a pas tenu compte, en la suivant.
+ * @returns {Promise<{avant: number|null, apres: number|null, etat: object}>}
+ */
+async function toutLu(storeId) {
+  const lire = async () => {
+    const reponse = await requeteCompte(storeId, PAGE);
+    return reponse.ok ? GMN.lirePage(await lireDoc(reponse)) : null;
+  };
+  let page = await lire();
+  const avant = page?.nonLues ?? null;
+  for (const redirect of ["manual", "follow"]) {
+    if (!page?.nonLues) break;
+    for (const item of page.items.slice(0, page.nonLues)) {
+      await requeteCompte(storeId, `${ORIGINE}/notifications/ouvrir/${encodeURIComponent(item.id)}`, { redirect }).catch(
+        () => {},
+      );
+    }
+    page = await lire();
+  }
+  const etat = await verifierCompte(storeId);
+  return { avant, apres: page?.nonLues ?? null, etat };
 }
 
 // ---------- connexion, déconnexion, comptes ----------
@@ -406,7 +506,17 @@ browser.runtime.onMessage.addListener((demande) => {
     case "etat":
       return etatPourFenetre();
     case "verifier":
-      return verifierTout();
+      return verifierTout(true);
+    case "ouvrirItem":
+      return storeId && typeof demande.id === "string" ? ouvrirItem(storeId, demande.id) : undefined;
+    case "toutLu":
+      return storeId ? toutLu(storeId) : undefined;
+    case "categories": {
+      if (!storeId || typeof demande.categories !== "object") return undefined;
+      const categories = { alertes: !!demande.categories.alertes, commentaires: !!demande.categories.commentaires };
+      // vus: null → le prochain passage tient tout pour vu : pas de déluge en élargissant.
+      return enFile(() => majCompte(storeId, { categories, vus: null, enAttente: [] })).then(() => verifierCompte(storeId));
+    }
     case "vu":
       return enFile(async () => {
         const comptes = await lireComptes();
@@ -430,7 +540,7 @@ browser.runtime.onMessage.addListener((demande) => {
 });
 
 browser.alarms.onAlarm.addListener((alarme) => {
-  if (alarme.name === ALARME) verifierTout();
+  if (alarme.name === ALARME) verifierTout(false);
 });
 browser.storage.onChanged.addListener((changements, zone) => {
   if (zone === "local" && changements.minutes) planifier();

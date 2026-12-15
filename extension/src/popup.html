@@ -12,6 +12,8 @@
       <button id="verifier" type="button" title="Vérifier tous les comptes maintenant">Vérifier</button>
     </header>
 
+    <p id="calme" class="bandeau" hidden></p>
+
     <button id="autoriser" type="button" hidden>Autoriser l'accès à thegamemasters.fr</button>
 
     <div id="comptes"></div>
@@ -25,8 +27,9 @@
       <p class="aide">Un compte par conteneur Firefox : chacun garde sa propre session.</p>
     </form>
 
-    <footer>
-      <label>
+    <details id="reglages">
+      <summary>Réglages</summary>
+      <label class="reglage">
         Vérifier toutes les
         <select id="minutes">
           <option value="1">1 min</option>
@@ -37,7 +40,26 @@
           <option value="30">30 min</option>
         </select>
       </label>
-    </footer>
+      <p class="aide">Si le site ne répond pas, l'attente double à chaque échec, jusqu'à une heure.</p>
+
+      <fieldset>
+        <legend><label><input id="calme-actif" type="checkbox" /> Heures calmes</label></legend>
+        <div class="ligne">
+          <label>de <input id="calme-debut" type="time" required /></label>
+          <label>à <input id="calme-fin" type="time" required /></label>
+        </div>
+        <p class="aide">Aucune notification pendant ces heures. Celles qui arrivent sont gardées et montrées au réveil.</p>
+      </fieldset>
+
+      <label class="reglage">
+        Au clic sur une notification
+        <select id="clic">
+          <option value="deal">la page du deal</option>
+          <option value="marchand">le site du marchand</option>
+        </select>
+      </label>
+      <p class="aide">Le marchand : quand le deal propose un lien vers celui de l'alerte. Sinon, la page du deal.</p>
+    </details>
 
     <script src="analyse.js"></script>
     <script src="popup.js"></script>
