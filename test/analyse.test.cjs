@@ -299,3 +299,28 @@ describe("lienMarchand", () => {
     assert.equal(GMN.lienMarchand(deal, "iPhone"), null);
   });
 });
+
+describe("regrouper", () => {
+  it("rassemble les alertes identiques sous la plus récente, sans changer l'ordre", () => {
+    const a = (id, produit, detail) => ({ id, type: "Retour en stock", produit, detail });
+    const groupes = GMN.regrouper([
+      a("1", "PS5 Standard", "Darty · 649.99 €"),
+      a("2", "PS5 Slim", "Rueducommerce · 649.95 €"),
+      a("3", "PS5 Standard", "Darty · 649.99 €"),
+      a("4", "PS5 Standard", "Darty · 649.99 €"),
+      a("5", "PS5 Standard", "Fnac · 649.99 €"),
+    ]);
+    assert.deepEqual(
+      groupes.map((g) => [g.id, g.fois]),
+      [["1", 3], ["2", 1], ["5", 1]],
+    );
+  });
+
+  it("garde séparés deux prix différents", () => {
+    const g = GMN.regrouper([
+      { id: "1", type: "Baisse de prix", produit: "X", detail: "Fnac · 10 €" },
+      { id: "2", type: "Baisse de prix", produit: "X", detail: "Fnac · 12 €" },
+    ]);
+    assert.equal(g.length, 2);
+  });
+});

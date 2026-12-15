@@ -126,7 +126,7 @@ function carte(compte) {
   const liste = el(
     "ul",
     {},
-    ...(ok ? (compte.derniers ?? []) : []).slice(0, 5).map((item) =>
+    ...GMN.regrouper(ok ? (compte.derniers ?? []) : []).slice(0, 5).map((item) =>
       el(
         "li",
         {},
@@ -143,7 +143,12 @@ function carte(compte) {
           el(
             "span",
             {},
-            el("div", { className: "type", textContent: [item.emoji, item.type, item.quand && `· ${item.quand}`].filter(Boolean).join(" ") }),
+            el(
+              "div",
+              { className: "type" },
+              [item.emoji, item.type, item.quand && `· ${item.quand}`].filter(Boolean).join(" "),
+              item.fois > 1 ? el("span", { className: "fois", textContent: `${item.fois} fois`, title: "Même alerte reçue plusieurs fois" }) : null,
+            ),
             el("div", { className: "produit", textContent: item.produit }),
             el("div", { className: "detail", textContent: item.detail }),
           ),
@@ -210,6 +215,7 @@ function afficher(etat) {
   $("calme-debut").value = etat.calme?.debut ?? "22:00";
   $("calme-fin").value = etat.calme?.fin ?? "08:00";
   $("calme").hidden = !etat.calmeMaintenant;
+  if (!etat.comptes.length) $("ajout-volet").open = true;
   $("calme").textContent = `🌙 Heures calmes jusqu'à ${etat.calme?.fin ?? ""} : les notifications attendent.`;
   $("autoriser").hidden = !etat.comptes.some((c) => c.etat === "permission");
   $("comptes").replaceChildren(

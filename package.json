@@ -1,6 +1,6 @@
 {
   "name": "mister-gamemasters-notifs",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Extension Firefox locale : les notifications de thegamemasters.fr sur le bureau, une fois connecté.",
   "license": "MIT",

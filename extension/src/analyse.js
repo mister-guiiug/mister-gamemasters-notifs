@@ -292,8 +292,29 @@
     return null;
   }
 
+  /**
+   * Regroupe les notifications qui disent la même chose (même type, même
+   * produit, même marchand et prix) : le site renvoie un « retour en stock » à
+   * chaque passage du stock. Garde la plus récente de chaque groupe, dans
+   * l'ordre, avec le nombre de répétitions.
+   * @template {{type?: string, produit?: string, detail?: string}} T
+   * @param {T[]} items du plus récent au plus ancien
+   * @returns {(T & {fois: number})[]}
+   */
+  function regrouper(items) {
+    const groupes = new Map();
+    for (const item of items) {
+      const cle = [item.type, item.produit, item.detail].join("\u0000");
+      const groupe = groupes.get(cle);
+      if (groupe) groupe.fois += 1;
+      else groupes.set(cle, { ...item, fois: 1 });
+    }
+    return [...groupes.values()];
+  }
+
   const api = {
     ORIGINE,
+    regrouper,
     MEMOIRE,
     categoriesDe,
     urlPourCategories,

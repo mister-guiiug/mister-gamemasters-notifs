@@ -18,16 +18,19 @@
 
     <div id="comptes"></div>
 
-    <form id="ajout">
-      <label for="conteneur">Ajouter un compte</label>
-      <div class="ligne">
-        <select id="conteneur"></select>
-        <button type="submit">Se connecter</button>
-      </div>
-      <p class="aide">Un compte par conteneur Firefox : chacun garde sa propre session.</p>
-    </form>
+    <details id="ajout-volet" class="volet">
+      <summary>Ajouter un compte</summary>
+      <form id="ajout">
+        <label for="conteneur" class="masque">Conteneur du compte</label>
+        <div class="ligne">
+          <select id="conteneur"></select>
+          <button type="submit">Se connecter</button>
+        </div>
+        <p class="aide">Un compte par conteneur Firefox : chacun garde sa propre session.</p>
+      </form>
+    </details>
 
-    <details id="reglages">
+    <details id="reglages" class="volet">
       <summary>Réglages</summary>
       <label class="reglage">
         Vérifier toutes les
