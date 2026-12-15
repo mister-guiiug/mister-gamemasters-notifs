@@ -150,6 +150,9 @@ export function texteDe(html) {
       .replace(/&gt;/g, ">")
       .replace(/&amp;/g, "&")
       // Après les entités : une balise que l'API rend échappée (&lt;b&gt;) part aussi.
+      // Une balise en ligne (le lien que l'API pose sur un nom de domaine, le
+      // gras) s'efface sans blanc : « <a>site.fr</a>, » doit rester « site.fr, ».
+      .replace(/<\/?(?:a|b|strong|em|i|code|span)\b[^>]*>/gi, "")
       .replace(/<[^>]+>/g, " ")
       // Retours à la ligne, <br>, espaces insécables : la mise en forme ne compte pas.
       .replace(/\s+/g, " ")
