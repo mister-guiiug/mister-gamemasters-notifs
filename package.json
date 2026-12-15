@@ -5,6 +5,14 @@
   "private": true,
   "license": "MIT",
   "author": "GuiiuG",
+  "homepage": "https://github.com/mister-guiiug/mister-gamemasters-notifs#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mister-guiiug/mister-gamemasters-notifs.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mister-guiiug/mister-gamemasters-notifs/issues"
+  },
   "engines": {
     "node": ">=22"
   },
