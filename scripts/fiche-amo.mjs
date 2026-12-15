@@ -154,8 +154,11 @@ export function texteDe(html) {
       // Après les entités : une balise que l'API rend échappée (&lt;b&gt;) part aussi.
       // Une balise en ligne (le lien que l'API pose sur un nom de domaine, le
       // gras) s'efface sans blanc : « <a>site.fr</a>, » doit rester « site.fr, ».
-      .replace(/<\/?(?:a|b|strong|em|i|code|span)\b[^>]*>/gi, "")
+      // Elle devient d'abord un repère, ôté une fois toutes les balises parties :
+      // l'effacer d'emblée pourrait recoller une balise à partir de ses morceaux.
+      .replace(/<\/?(?:a|b|strong|em|i|code|span)\b[^>]*>/gi, "\u0001")
       .replace(/<[^>]+>/g, " ")
+      .replace(/\u0001/g, "")
       // Retours à la ligne, <br>, espaces insécables : la mise en forme ne compte pas.
       .replace(/\s+/g, " ")
       .trim()
