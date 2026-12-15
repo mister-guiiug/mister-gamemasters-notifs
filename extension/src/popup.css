@@ -51,11 +51,6 @@ button:disabled {
   opacity: 0.6;
   cursor: progress;
 }
-#etat {
-  margin: 8px 0;
-  color: var(--doux);
-}
-#etat a,
 footer a {
   color: var(--accent);
 }
@@ -118,5 +113,70 @@ footer {
   justify-content: space-between;
   gap: 8px;
   margin-top: 10px;
+  color: var(--doux);
+}
+#comptes {
+  display: grid;
+  gap: 10px;
+}
+.compte {
+  padding: 8px 10px 10px;
+  border: 1px solid var(--ligne);
+  border-left: 4px solid var(--couleur);
+  border-radius: 12px;
+}
+.compte .entete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qui {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.qui strong,
+.qui .conteneur {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.conteneur {
+  font-size: 11px;
+  color: var(--doux);
+}
+.actions {
+  display: flex;
+  gap: 4px;
+}
+.actions button {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.statut {
+  margin: 4px 0 6px;
+  color: var(--doux);
+}
+.vide {
+  color: var(--doux);
+}
+#ajout {
+  margin-top: 12px;
+}
+#ajout label {
+  font-weight: 600;
+}
+.ligne {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.ligne select {
+  flex: 1;
+  min-width: 0;
+}
+.aide {
+  margin: 4px 0 0;
+  font-size: 11px;
   color: var(--doux);
 }

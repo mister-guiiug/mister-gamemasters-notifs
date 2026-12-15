@@ -9,13 +9,21 @@
     <header>
       <img src="../icons/icone.svg" alt="" width="28" height="28" />
       <h1>Gamemasters</h1>
-      <button id="verifier" type="button" title="Vérifier maintenant">Vérifier</button>
+      <button id="verifier" type="button" title="Vérifier tous les comptes maintenant">Vérifier</button>
     </header>
 
-    <p id="etat" role="status"></p>
     <button id="autoriser" type="button" hidden>Autoriser l'accès à thegamemasters.fr</button>
 
-    <ul id="liste"></ul>
+    <div id="comptes"></div>
+
+    <form id="ajout">
+      <label for="conteneur">Ajouter un compte</label>
+      <div class="ligne">
+        <select id="conteneur"></select>
+        <button type="submit">Se connecter</button>
+      </div>
+      <p class="aide">Un compte par conteneur Firefox : chacun garde sa propre session.</p>
+    </form>
 
     <footer>
       <label>
@@ -29,7 +37,6 @@
           <option value="30">30 min</option>
         </select>
       </label>
-      <a id="tout" href="#">Toutes les notifications</a>
     </footer>
 
     <script src="analyse.js"></script>

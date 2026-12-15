@@ -1,21 +1,129 @@
 /*
- * Toutes les N minutes, lit https://thegamemasters.fr/notifications avec la
- * session Firefox de l'utilisateur, et montre chaque nouveauté en notification.
- * Aucun identifiant n'est lu ni gardé : seuls les cookies du site, que Firefox
- * joint lui-même à la requête.
+ * Toutes les N minutes, lit https://thegamemasters.fr/notifications pour chaque
+ * compte, et montre chaque nouveauté en notification.
+ *
+ * Un compte = un conteneur Firefox (cookieStoreId) : chacun a ses cookies, donc
+ * sa session. Le compte du conteneur par défaut passe par les cookies de Firefox
+ * (credentials: "include"). Pour un autre conteneur, l'extension joint elle-même
+ * les cookies de ce conteneur à SA requête, puis range dans ce conteneur ceux que
+ * le site renvoie : Supabase fait tourner le jeton de rafraîchissement, et un
+ * jeton renouvelé mais perdu déconnecterait le compte.
+ *
+ * Aucun identifiant n'est lu ni gardé : la connexion se fait sur le site, dans un
+ * onglet du conteneur, et la déconnexion par le bouton du site.
  */
 /* global GMN */
 "use strict";
 
-const PAGE = `${GMN.ORIGINE}/notifications`;
+const ORIGINE = GMN.ORIGINE;
+const PAGE = `${ORIGINE}/notifications`;
 const ORIGINES = ["https://thegamemasters.fr/*", "https://apiappv2.thegamemasters.fr/*"];
+const DEFAUT = "firefox-default";
 const ALARME = "verifier";
 const MINUTES_DEFAUT = 2;
-/** Au-delà, une seule notification résume le lot. */
 const PAR_LOT = 3;
+const MARQUE = "x-gmn-compte";
 const ICONE = browser.runtime.getURL("icons/icone-96.png");
 
-let enCours = null;
+// ---------- stockage : une file, pour que deux passages ne s'écrasent pas ----------
+
+let file = Promise.resolve();
+function enFile(travail) {
+  const suite = file.then(travail, travail);
+  file = suite.catch(() => {});
+  return suite;
+}
+
+async function lireComptes() {
+  const tout = await browser.storage.local.get(null);
+  const { comptes, aRetirer } = GMN.migrer(tout);
+  if (aRetirer.length || !Array.isArray(tout.comptes)) {
+    await browser.storage.local.set({ comptes });
+    if (aRetirer.length) await browser.storage.local.remove(aRetirer);
+  }
+  return comptes;
+}
+
+async function majCompte(storeId, changements) {
+  const comptes = await lireComptes();
+  const compte = comptes.find((c) => c.storeId === storeId);
+  if (!compte) return null;
+  Object.assign(compte, changements);
+  await browser.storage.local.set({ comptes });
+  return compte;
+}
+
+// ---------- les cookies d'un conteneur, joints aux requêtes de l'extension ----------
+
+/** requestId → cookieStoreId, pour suivre aussi les redirections. */
+const injections = new Map();
+
+browser.webRequest.onBeforeSendHeaders.addListener(
+  async (details) => {
+    const marque = details.requestHeaders.find((h) => h.name.toLowerCase() === MARQUE);
+    if (marque) injections.set(details.requestId, marque.value);
+    const storeId = injections.get(details.requestId);
+    if (!storeId) return {};
+    const cookies = await browser.cookies.getAll({ url: details.url, storeId });
+    const entetes = details.requestHeaders.filter((h) => !["cookie", MARQUE].includes(h.name.toLowerCase()));
+    if (cookies.length) entetes.push({ name: "Cookie", value: cookies.map((c) => `${c.name}=${c.value}`).join("; ") });
+    return { requestHeaders: entetes };
+  },
+  { urls: ["https://thegamemasters.fr/*"] },
+  ["blocking", "requestHeaders"],
+);
+
+browser.webRequest.onHeadersReceived.addListener(
+  async (details) => {
+    const storeId = injections.get(details.requestId);
+    if (!storeId) return {};
+    const lignes = details.responseHeaders
+      .filter((h) => h.name.toLowerCase() === "set-cookie")
+      .flatMap((h) => h.value.split("\n"));
+    // Bloquant : une redirection ne part qu'une fois les cookies rangés.
+    for (const ligne of lignes) await ecrireCookie(storeId, GMN.lireSetCookie(ligne));
+    return {};
+  },
+  { urls: ["https://thegamemasters.fr/*"] },
+  ["blocking", "responseHeaders"],
+);
+
+const oublier = (details) => injections.delete(details.requestId);
+browser.webRequest.onCompleted.addListener(oublier, { urls: ["https://thegamemasters.fr/*"] });
+browser.webRequest.onErrorOccurred.addListener(oublier, { urls: ["https://thegamemasters.fr/*"] });
+
+async function ecrireCookie(storeId, cookie) {
+  if (!cookie) return;
+  const url = `${ORIGINE}${cookie.path || "/"}`;
+  try {
+    if (cookie.expire) {
+      await browser.cookies.remove({ url, name: cookie.name, storeId });
+      return;
+    }
+    const details = {
+      url,
+      storeId,
+      name: cookie.name,
+      value: cookie.value,
+      path: cookie.path,
+      secure: cookie.secure,
+      httpOnly: cookie.httpOnly,
+    };
+    if (cookie.domain) details.domain = cookie.domain;
+    if (cookie.sameSite) details.sameSite = cookie.sameSite;
+    if (cookie.expirationDate) details.expirationDate = cookie.expirationDate;
+    await browser.cookies.set(details);
+  } catch (erreur) {
+    console.warn("Gamemasters : cookie non rangé", cookie.name, erreur);
+  }
+}
+
+function lirePageDuCompte(storeId) {
+  if (storeId === DEFAUT) return fetch(PAGE, { credentials: "include", cache: "no-store" });
+  return fetch(PAGE, { credentials: "omit", cache: "no-store", headers: { [MARQUE]: storeId } });
+}
+
+// ---------- vérification ----------
 
 async function planifier() {
   const { minutes = MINUTES_DEFAUT } = await browser.storage.local.get("minutes");
@@ -23,22 +131,37 @@ async function planifier() {
   browser.alarms.create(ALARME, { periodInMinutes: minutes, delayInMinutes: 0.1 });
 }
 
-/** Une seule vérification à la fois : un clic pendant le passage planifié attend le même. */
-function verifier() {
-  enCours ??= faireVerification().finally(() => (enCours = null));
-  return enCours;
+function verifierTout() {
+  return enFile(async () => {
+    const comptes = await lireComptes();
+    for (const compte of comptes) await verifierUn(compte.storeId);
+    await majBadge();
+    return etatPourFenetre();
+  });
 }
 
-async function faireVerification() {
-  const avant = await browser.storage.local.get(["vus", "nouvelles", "etat"]);
+function verifierCompte(storeId) {
+  return enFile(async () => {
+    await verifierUn(storeId);
+    await majBadge();
+    return etatPourFenetre();
+  });
+}
+
+async function verifierUn(storeId) {
+  const comptes = await lireComptes();
+  const avant = comptes.find((c) => c.storeId === storeId);
+  if (!avant) return;
+
   let etat;
   let page = null;
-
   if (!(await browser.permissions.contains({ origins: ORIGINES }))) {
     etat = "permission";
+  } else if (storeId !== DEFAUT && !(await conteneurExiste(storeId))) {
+    etat = "conteneur";
   } else {
     try {
-      const reponse = await fetch(PAGE, { credentials: "include", cache: "no-store" });
+      const reponse = await lirePageDuCompte(storeId);
       const html = reponse.ok ? await reponse.text() : "";
       if (html) page = GMN.lirePage(new DOMParser().parseFromString(html, "text/html"));
       etat = GMN.classer(
@@ -50,35 +173,44 @@ async function faireVerification() {
     }
   }
 
-  const suivant = { etat, verifieA: Date.now() };
+  const changements = { etat, verifieA: Date.now() };
   let aNotifier = [];
   if (etat === "ok") {
     const tri = GMN.nouveautes(page.items, avant.vus ?? null);
     aNotifier = tri.nouvelles;
-    Object.assign(suivant, {
+    Object.assign(changements, {
       vus: tri.vus,
       derniers: page.items.slice(0, 15),
       nonLues: page.nonLues,
       nouvelles: (avant.nouvelles ?? 0) + aNotifier.length,
+      pseudo: page.pseudo ?? avant.pseudo ?? null,
+      deconnexionVoulue: false,
     });
   }
-  await browser.storage.local.set(suivant);
+  const compte = await majCompte(storeId, changements);
 
-  // Prévenir une fois quand la session tombe, pas à chaque passage.
-  if (etat === "deconnecte" && avant.etat === "ok") {
-    await browser.notifications.create("gmn:deconnecte", {
+  if (etat === "deconnecte" && avant.etat === "ok" && !avant.deconnexionVoulue) {
+    await browser.notifications.create(`gmn|deconnecte|${storeId}`, {
       type: "basic",
       iconUrl: ICONE,
-      title: "Gamemasters : session terminée",
-      message: "Reconnecte-toi sur thegamemasters.fr pour recevoir de nouveau les notifications.",
+      title: `Gamemasters : session terminée${compte?.pseudo ? ` (${compte.pseudo})` : ""}`,
+      message: "Reconnecte-toi depuis l'icône de l'extension pour recevoir de nouveau les notifications.",
     });
   }
-  await notifier(aNotifier);
-  await majBadge();
-  return browser.storage.local.get(null);
+  await notifier(compte, aNotifier, comptes.length > 1);
 }
 
-/** L'image du deal en vignette ; l'icône de l'extension si elle ne vient pas. */
+async function conteneurExiste(storeId) {
+  try {
+    await browser.contextualIdentities.get(storeId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- notifications ----------
+
 async function vignette(url) {
   if (!url) return ICONE;
   try {
@@ -97,13 +229,14 @@ async function vignette(url) {
   }
 }
 
-async function notifier(items) {
-  if (!items.length) return;
+async function notifier(compte, items, plusieurs) {
+  if (!compte || !items.length) return;
+  const qui = plusieurs && compte.pseudo ? ` · ${compte.pseudo}` : "";
   if (items.length > PAR_LOT) {
-    await browser.notifications.create("gmn:lot", {
+    await browser.notifications.create(`gmn|lot|${compte.storeId}`, {
       type: "basic",
       iconUrl: ICONE,
-      title: `Gamemasters : ${items.length} nouvelles notifications`,
+      title: `Gamemasters : ${items.length} nouvelles notifications${qui}`,
       message: items
         .slice(0, 4)
         .map((i) => `${i.emoji} ${i.produit}`.trim())
@@ -113,53 +246,195 @@ async function notifier(items) {
   }
   for (const item of items) {
     const { titre, message } = GMN.message(item);
-    await browser.notifications.create(`gmn:item:${item.id}`, {
+    await browser.notifications.create(`gmn|item|${compte.storeId}|${item.id}`, {
       type: "basic",
       iconUrl: await vignette(item.image),
-      title: titre,
+      title: titre + qui,
       message,
     });
   }
 }
 
+browser.notifications.onClicked.addListener(async (id) => {
+  await browser.notifications.clear(id);
+  const [, genre, storeId, itemId] = id.split("|");
+  if (genre === "item") return ouvrir(`${ORIGINE}/notifications/ouvrir/${itemId}`, storeId);
+  if (genre === "deconnecte") return connecter(storeId);
+  return ouvrir(PAGE, storeId);
+});
+
+// ---------- badge, fenêtre ----------
+
 async function majBadge() {
-  const { etat, nonLues, nouvelles = 0 } = await browser.storage.local.get(["etat", "nonLues", "nouvelles"]);
-  const texte = GMN.badge(etat, nonLues, nouvelles);
+  const comptes = await lireComptes();
+  const texte = GMN.badgeGlobal(comptes);
   await browser.action.setBadgeText({ text: texte });
   await browser.action.setBadgeBackgroundColor({ color: texte === "!" ? "#6b7280" : "#d6336c" });
   await browser.action.setBadgeTextColor?.({ color: "#ffffff" });
 }
 
-async function ouvrir(url) {
-  await browser.tabs.create({ url });
-  await browser.storage.local.set({ nouvelles: 0 });
+/** Ce que la fenêtre affiche : les comptes, avec le nom et la couleur de leur conteneur. */
+async function etatPourFenetre() {
+  const [comptes, { minutes = MINUTES_DEFAUT }] = await Promise.all([
+    lireComptes(),
+    browser.storage.local.get("minutes"),
+  ]);
+  const conteneurs = await browser.contextualIdentities.query({}).catch(() => []);
+  const parId = new Map(conteneurs.map((c) => [c.cookieStoreId, c]));
+  return {
+    minutes,
+    comptes: comptes.map((c) => ({
+      ...c,
+      vus: undefined,
+      conteneur:
+        c.storeId === DEFAUT
+          ? { nom: "Conteneur par défaut", couleur: "#8f8f9d" }
+          : parId.has(c.storeId)
+            ? { nom: parId.get(c.storeId).name, couleur: parId.get(c.storeId).colorCode }
+            : { nom: "Conteneur supprimé", couleur: "#8f8f9d" },
+    })),
+    disponibles: [
+      ...(comptes.some((c) => c.storeId === DEFAUT) ? [] : [{ storeId: DEFAUT, nom: "Conteneur par défaut" }]),
+      ...conteneurs
+        .filter((c) => !comptes.some((compte) => compte.storeId === c.cookieStoreId))
+        .map((c) => ({ storeId: c.cookieStoreId, nom: c.name, couleur: c.colorCode })),
+    ],
+  };
+}
+
+async function ouvrir(url, storeId = DEFAUT) {
+  await browser.tabs.create({ url, cookieStoreId: storeId });
+  await enFile(() => majCompte(storeId, { nouvelles: 0 }));
   await majBadge();
 }
 
-browser.notifications.onClicked.addListener(async (id) => {
-  await browser.notifications.clear(id);
-  if (id.startsWith("gmn:item:")) return ouvrir(`${GMN.ORIGINE}/notifications/ouvrir/${id.slice(9)}`);
-  if (id === "gmn:deconnecte") return ouvrir(`${GMN.ORIGINE}/connexion`);
-  return ouvrir(PAGE);
+// ---------- connexion, déconnexion, comptes ----------
+
+async function connecter(storeId) {
+  await browser.tabs.create({ url: `${ORIGINE}/connexion`, cookieStoreId: storeId });
+}
+
+async function ajouterCompte(storeId) {
+  let id = storeId;
+  if (!id) {
+    const existants = await browser.contextualIdentities.query({});
+    let n = 1;
+    while (existants.some((c) => c.name === `Gamemasters ${n}`)) n++;
+    const cree = await browser.contextualIdentities.create({ name: `Gamemasters ${n}`, color: "purple", icon: "circle" });
+    id = cree.cookieStoreId;
+  }
+  await enFile(async () => {
+    const comptes = await lireComptes();
+    if (!comptes.some((c) => c.storeId === id)) comptes.push({ storeId: id });
+    await browser.storage.local.set({ comptes });
+  });
+  await connecter(id);
+}
+
+async function retirerCompte(storeId) {
+  await enFile(async () => {
+    const comptes = (await lireComptes()).filter((c) => c.storeId !== storeId);
+    await browser.storage.local.set({ comptes });
+  });
+  await majBadge();
+  return etatPourFenetre();
+}
+
+async function aUneSession(storeId) {
+  const cookies = await browser.cookies.getAll({ url: `${ORIGINE}/`, storeId });
+  return cookies.some((c) => GMN.estCookieSession(c.name));
+}
+
+function attendre(condition, delai) {
+  return new Promise((ok) => {
+    const fin = Date.now() + delai;
+    const tour = async () => {
+      if (await condition().catch(() => false)) return ok(true);
+      if (Date.now() > fin) return ok(false);
+      setTimeout(tour, 500);
+    };
+    tour();
+  });
+}
+
+/** Clique le vrai bouton « Se déconnecter » du site, dans un onglet discret du conteneur. */
+async function deconnecter(storeId) {
+  await enFile(() => majCompte(storeId, { deconnexionVoulue: true }));
+  const onglet = await browser.tabs.create({ url: `${ORIGINE}/compte`, cookieStoreId: storeId, active: false });
+  try {
+    await attendre(async () => (await browser.tabs.get(onglet.id)).status === "complete", 20_000);
+    await browser.scripting.executeScript({
+      target: { tabId: onglet.id },
+      func: () => {
+        const bouton = [...document.querySelectorAll("form button")].find(
+          (b) => b.textContent.trim() === "Se déconnecter",
+        );
+        if (!bouton) return false;
+        bouton.form.requestSubmit(bouton);
+        return true;
+      },
+    });
+    await attendre(async () => !(await aUneSession(storeId)), 15_000);
+  } finally {
+    await browser.tabs.remove(onglet.id).catch(() => {});
+  }
+  return verifierCompte(storeId);
+}
+
+// ---------- détection immédiate d'une connexion ou d'une déconnexion ----------
+
+const enAttente = new Map();
+browser.cookies.onChanged.addListener(({ cookie }) => {
+  if (!cookie.domain.endsWith("thegamemasters.fr") || !GMN.estCookieSession(cookie.name)) return;
+  // Plusieurs morceaux changent ensemble : une seule vérification, un peu après.
+  clearTimeout(enAttente.get(cookie.storeId));
+  enAttente.set(
+    cookie.storeId,
+    setTimeout(async () => {
+      enAttente.delete(cookie.storeId);
+      const comptes = await lireComptes();
+      if (comptes.some((c) => c.storeId === cookie.storeId)) verifierCompte(cookie.storeId);
+    }, 3000),
+  );
+});
+
+// ---------- messages de la fenêtre ----------
+
+browser.runtime.onMessage.addListener((demande) => {
+  const storeId = typeof demande?.storeId === "string" ? demande.storeId : undefined;
+  switch (demande?.type) {
+    case "etat":
+      return etatPourFenetre();
+    case "verifier":
+      return verifierTout();
+    case "vu":
+      return enFile(async () => {
+        const comptes = await lireComptes();
+        for (const c of comptes) c.nouvelles = 0;
+        await browser.storage.local.set({ comptes });
+      }).then(majBadge);
+    case "ouvrir":
+      if (typeof demande.url === "string" && demande.url.startsWith(ORIGINE + "/")) return ouvrir(demande.url, storeId);
+      return undefined;
+    case "connecter":
+      return storeId ? connecter(storeId) : undefined;
+    case "deconnecter":
+      return storeId ? deconnecter(storeId) : undefined;
+    case "ajouter":
+      return ajouterCompte(storeId);
+    case "retirer":
+      return storeId ? retirerCompte(storeId) : undefined;
+    default:
+      return undefined;
+  }
 });
 
 browser.alarms.onAlarm.addListener((alarme) => {
-  if (alarme.name === ALARME) verifier();
+  if (alarme.name === ALARME) verifierTout();
 });
-
 browser.storage.onChanged.addListener((changements, zone) => {
   if (zone === "local" && changements.minutes) planifier();
 });
-
-browser.permissions.onAdded.addListener(() => verifier());
-
-browser.runtime.onMessage.addListener((demande) => {
-  if (demande?.type === "verifier") return verifier();
-  if (demande?.type === "vu") return browser.storage.local.set({ nouvelles: 0 }).then(majBadge);
-  if (demande?.type === "ouvrir" && typeof demande.url === "string" && demande.url.startsWith(GMN.ORIGINE + "/"))
-    return ouvrir(demande.url);
-  return undefined;
-});
-
+browser.permissions.onAdded.addListener(() => verifierTout());
 browser.runtime.onInstalled.addListener(planifier);
 browser.runtime.onStartup.addListener(planifier);

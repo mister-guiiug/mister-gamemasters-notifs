@@ -102,3 +102,93 @@ describe("badge et message", () => {
     });
   });
 });
+
+describe("lirePseudo", () => {
+  it("lit le pseudo du menu « Mon compte » (structure relevée le 15/12/2026)", () => {
+    const entete =
+      '<header><details><summary aria-label="Mon compte"><span><span aria-hidden="true"></span></span>' +
+      '<span class="hidden max-w-28 truncate sm:inline">joueur.42</span></summary>' +
+      '<div><p class="truncate">adresse@exemple.fr</p><a href="/compte">Mon compte</a></div></details></header>';
+    assert.equal(GMN.lirePseudo(doc(entete + pageReelle)), "joueur.42");
+    assert.equal(GMN.lirePage(doc(entete + pageReelle)).pseudo, "joueur.42");
+  });
+  it("rend null sans menu de compte", () => {
+    assert.equal(GMN.lirePseudo(doc(pageReelle)), null);
+  });
+});
+
+describe("lireSetCookie", () => {
+  const maintenant = Date.parse("2026-12-15T12:00:00Z");
+  it("lit un morceau de session Supabase", () => {
+    assert.deepEqual(
+      GMN.lireSetCookie("sb-127-auth-token.0=base64-abc=; Path=/; Max-Age=34560000; SameSite=Lax; Secure", maintenant),
+      {
+        name: "sb-127-auth-token.0",
+        value: "base64-abc=",
+        path: "/",
+        secure: true,
+        httpOnly: false,
+        expire: false,
+        sameSite: "lax",
+        expirationDate: Math.floor(maintenant / 1000) + 34560000,
+      },
+    );
+  });
+  it("efface un morceau devenu inutile (Max-Age=0)", () => {
+    assert.equal(GMN.lireSetCookie("sb-127-auth-token.1=; Path=/; Max-Age=0", maintenant).expire, true);
+  });
+  it("efface sur une date d'expiration passée, garde une date future", () => {
+    assert.equal(GMN.lireSetCookie("a=b; Expires=Thu, 01 Jan 1970 00:00:00 GMT", maintenant).expire, true);
+    const futur = GMN.lireSetCookie("a=b; Expires=Fri, 15 Jan 2027 12:00:00 GMT; HttpOnly; Domain=.thegamemasters.fr", maintenant);
+    assert.equal(futur.expire, false);
+    assert.equal(futur.expirationDate, Date.parse("2027-01-15T12:00:00Z") / 1000);
+    assert.equal(futur.httpOnly, true);
+    assert.equal(futur.domain, ".thegamemasters.fr");
+  });
+  it("donne la priorité à Max-Age sur Expires", () => {
+    const c = GMN.lireSetCookie("a=b; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=60", maintenant);
+    assert.equal(c.expire, false);
+    assert.equal(c.expirationDate, Math.floor(maintenant / 1000) + 60);
+  });
+  it("traduit SameSite=None pour Firefox, et refuse une ligne sans nom", () => {
+    assert.equal(GMN.lireSetCookie("cf_clearance=x; SameSite=None; Secure", maintenant).sameSite, "no_restriction");
+    assert.equal(GMN.lireSetCookie("=sans-nom", maintenant), null);
+    assert.equal(GMN.lireSetCookie("", maintenant), null);
+  });
+});
+
+describe("estCookieSession", () => {
+  it("reconnaît la session, pas le vérificateur PKCE ni Cloudflare", () => {
+    assert.equal(GMN.estCookieSession("sb-127-auth-token"), true);
+    assert.equal(GMN.estCookieSession("sb-127-auth-token.0"), true);
+    assert.equal(GMN.estCookieSession("sb-127-auth-token-flows-code-verifier"), false);
+    assert.equal(GMN.estCookieSession("cf_clearance"), false);
+  });
+});
+
+describe("badgeGlobal", () => {
+  it("additionne les comptes connectés", () => {
+    assert.equal(GMN.badgeGlobal([{ etat: "ok", nonLues: 2 }, { etat: "ok", nonLues: 0, nouvelles: 1 }]), "3");
+  });
+  it("signale un compte à reprendre, pas une déconnexion voulue ni une coupure réseau", () => {
+    assert.equal(GMN.badgeGlobal([{ etat: "ok", nonLues: 0 }, { etat: "deconnecte" }]), "!");
+    assert.equal(GMN.badgeGlobal([{ etat: "ok", nonLues: 0 }, { etat: "deconnecte", deconnexionVoulue: true }]), "");
+    assert.equal(GMN.badgeGlobal([{ etat: "hors-ligne" }]), "");
+    assert.equal(GMN.badgeGlobal([{}]), "");
+  });
+});
+
+describe("migrer", () => {
+  it("range l'état de la 0.1 sous le compte par défaut", () => {
+    const { comptes, aRetirer } = GMN.migrer({ minutes: 5, etat: "ok", vus: ["a"], nouvelles: 2 });
+    assert.deepEqual(comptes, [{ storeId: "firefox-default", etat: "ok", vus: ["a"], nouvelles: 2 }]);
+    assert.deepEqual(aRetirer, ["etat", "vus", "nouvelles"]);
+  });
+  it("ne touche pas un stockage déjà migré", () => {
+    const comptes = [{ storeId: "firefox-container-3" }];
+    assert.deepEqual(GMN.migrer({ comptes }), { comptes, aRetirer: [] });
+  });
+  it("crée le compte par défaut sur une installation neuve", () => {
+    assert.deepEqual(GMN.migrer({}).comptes, [{ storeId: "firefox-default" }]);
+  });
+});

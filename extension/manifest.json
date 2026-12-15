@@ -1,21 +1,38 @@
 {
   "manifest_version": 3,
   "name": "Gamemasters : notifications",
-  "version": "0.1.0",
-  "description": "Les notifications de thegamemasters.fr (retours en stock, baisses de prix, commentaires) sur le bureau, une fois connecté au site.",
+  "version": "0.2.0",
+  "description": "Les notifications de thegamemasters.fr (retours en stock, baisses de prix, commentaires) sur le bureau, pour un ou plusieurs comptes, un par conteneur Firefox.",
   "browser_specific_settings": {
     "gecko": {
       "id": "gamemasters-notifs@mister-guiiug",
       "strict_min_version": "142.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": [
+          "none"
+        ]
       }
     }
   },
-  "permissions": ["alarms", "notifications", "storage"],
-  "host_permissions": ["https://thegamemasters.fr/*", "https://apiappv2.thegamemasters.fr/*"],
+  "permissions": [
+    "alarms",
+    "notifications",
+    "storage",
+    "cookies",
+    "contextualIdentities",
+    "webRequest",
+    "webRequestBlocking",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://thegamemasters.fr/*",
+    "https://apiappv2.thegamemasters.fr/*"
+  ],
   "background": {
-    "scripts": ["src/analyse.js", "src/background.js"]
+    "scripts": [
+      "src/analyse.js",
+      "src/background.js"
+    ]
   },
   "action": {
     "default_title": "Gamemasters : notifications",
