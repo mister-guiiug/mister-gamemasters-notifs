@@ -1,0 +1,17 @@
+{
+  "name": "mister-gamemasters-notifs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Extension Firefox locale : les notifications de thegamemasters.fr sur le bureau, une fois connecté.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "lint": "web-ext lint --source-dir extension",
+    "start": "web-ext run --source-dir extension --target firefox-desktop",
+    "build": "web-ext build --source-dir extension --artifacts-dir web-ext-artifacts --overwrite-dest"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "web-ext": "^10.10.0"
+  }
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Une cloche, sur le fond violet → rose des extensions du compte, et la
+       pastille d'une notification. Lisible de 16 à 128 pixels. -->
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c4dff"/>
+      <stop offset="1" stop-color="#d6336c"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#fond)"/>
+  <path d="M64 26c-15.5 0-27 12-27 28v15c0 6-3.5 11-8 15h70c-4.5-4-8-9-8-15V54c0-16-11.5-28-27-28z" fill="#fff"/>
+  <path d="M54 92a10 10 0 0 0 20 0z" fill="#fff"/>
+  <circle cx="92" cy="34" r="14" fill="#ffc933" stroke="#fff" stroke-width="4"/>
+</svg>
