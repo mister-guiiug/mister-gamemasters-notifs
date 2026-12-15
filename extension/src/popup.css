@@ -1,185 +1,365 @@
+/*
+ * Au plus près des menus de Firefox (Proton) : rangées pleine largeur à icône,
+ * survol discret, titres de section gris, séparateurs fins.
+ */
 :root {
   color-scheme: light dark;
-  --texte: #1f1b2e;
-  --doux: #6b6680;
+  --texte: #15141a;
+  --secondaire: #5b5b66;
   --fond: #ffffff;
-  --carte: #f5f3fb;
-  --accent: #b02a5b;
-  --ligne: #e6e2f0;
+  --survol: rgb(21 20 26 / 0.07);
+  --appui: rgb(21 20 26 / 0.14);
+  --separateur: #e0e0e6;
+  --accent: #0061e0;
+  --accent-texte: #ffffff;
+  --bouton: #f0f0f4;
+  --bouton-survol: #e0e0e6;
+  --attention: #d70022;
+  --vignette: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --texte: #f3f0fa;
-    --doux: #b3adc6;
-    --fond: #1c1a24;
-    --carte: #26232f;
-    --accent: #ff7eb6;
-    --ligne: #34303f;
+    --texte: #fbfbfe;
+    --secondaire: #cfcfd8;
+    --fond: #42414d;
+    --survol: rgb(251 251 254 / 0.1);
+    --appui: rgb(251 251 254 / 0.2);
+    --separateur: #5b5b66;
+    --accent: #00ddff;
+    --accent-texte: #15141a;
+    --bouton: #2b2a33;
+    --bouton-survol: #52525e;
+    --attention: #ff848b;
+    --vignette: #f9f9fb;
   }
 }
+
 * {
   box-sizing: border-box;
 }
 /* Une seule barre de défilement, celle du popup, et discrète. */
 html {
   scrollbar-width: thin;
-  scrollbar-color: var(--ligne) transparent;
+  scrollbar-color: var(--separateur) transparent;
 }
 body {
   width: 360px;
   margin: 0;
-  padding: 0 12px 12px;
-  font: 13px/1.4 system-ui, sans-serif;
+  padding: 0 8px 8px;
+  font: menu;
+  font-size: 13px;
+  line-height: 1.35;
   color: var(--texte);
   background: var(--fond);
+  accent-color: var(--accent);
 }
-header {
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- icônes ---------- */
+
+svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[data-icone] {
+  display: contents;
+}
+
+/* ---------- en-tête ---------- */
+
+.tete {
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 0 8px;
+  gap: 12px;
+  margin: 0 -8px;
+  padding: 12px 16px 10px;
   background: var(--fond);
+  border-bottom: 1px solid var(--separateur);
 }
-h1 {
-  flex: 1;
-  margin: 0;
-  font-size: 15px;
-}
-button {
-  font: inherit;
-  padding: 4px 10px;
-  border: 1px solid var(--ligne);
-  border-radius: 999px;
-  background: var(--carte);
-  color: var(--texte);
-  cursor: pointer;
-}
-button:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-footer a {
-  color: var(--accent);
-}
-#autoriser {
-  width: 100%;
-  margin-bottom: 8px;
-}
-ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--ligne);
-  border-radius: 10px;
-  overflow: clip;
-}
-ul:empty {
-  display: none;
-}
-li + li {
-  border-top: 1px solid var(--ligne);
-}
-li a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  color: inherit;
-  text-decoration: none;
-}
-li a:hover,
-li a:focus-visible {
-  background: var(--carte);
-}
-li img {
+.avatar {
   flex: none;
-  width: 40px;
-  height: 40px;
-  object-fit: contain;
-  border-radius: 8px;
-  background: #fff;
+  border-radius: 50%;
 }
-.type {
-  font-size: 11px;
+.tete .titre {
   font-weight: 600;
-  color: var(--doux);
+  font-size: 14px;
 }
-li a > span {
-  min-width: 0;
-}
-.produit {
-  font-size: 12.5px;
-  line-height: 1.3;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.detail {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-}
-#comptes {
+.bouton-icone {
   display: grid;
-  gap: 10px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
 }
-.compte {
-  padding: 8px 10px 10px;
-  border: 1px solid var(--ligne);
-  border-left: 4px solid var(--couleur);
-  border-radius: 12px;
+.bouton-icone:hover {
+  background: var(--survol);
 }
-.compte .entete {
+.bouton-icone:active {
+  background: var(--appui);
+}
+.bouton-icone:disabled svg {
+  animation: tourne 0.9s linear infinite;
+}
+@keyframes tourne {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bouton-icone:disabled svg {
+    animation: none;
+  }
+}
+
+/* ---------- rangées ---------- */
+
+.rangee {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: 12px;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-align: start;
+  text-decoration: none;
+  color: inherit;
+  cursor: default;
 }
-.qui {
-  flex: 1 1 9em;
+button.rangee:hover,
+a.rangee:hover,
+summary.rangee:hover {
+  background: var(--survol);
+}
+button.rangee:active,
+a.rangee:active,
+summary.rangee:active {
+  background: var(--appui);
+}
+.rangee:focus-visible,
+.bouton-icone:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+button.rangee:disabled {
+  opacity: 0.6;
+}
+.textes {
+  flex: 1;
   min-width: 0;
   display: grid;
 }
-.qui strong,
-.qui .conteneur {
+.titre,
+.secondaire {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.conteneur {
-  font-size: 11px;
-  color: var(--doux);
-}
-.actions {
-  display: flex;
-  gap: 4px;
-}
-.actions button {
-  padding: 2px 8px;
+.secondaire {
   font-size: 12px;
+  color: var(--secondaire);
 }
-.statut {
-  margin: 4px 0 6px;
-  color: var(--doux);
+.chevron {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--secondaire);
 }
-.vide {
-  color: var(--doux);
+.attention {
+  color: var(--attention);
 }
-.volet {
-  margin-top: 10px;
-  border-top: 1px solid var(--ligne);
+.attention .secondaire {
+  color: inherit;
+  opacity: 0.85;
+}
+#calme,
+#autoriser {
+  margin-top: 8px;
+}
+
+/* ---------- comptes ---------- */
+
+.compte {
   padding-top: 8px;
 }
-.volet summary {
-  font-weight: 600;
-  cursor: pointer;
+.compte + .compte {
+  margin-top: 8px;
+  border-top: 1px solid var(--separateur);
 }
-.volet[open] summary {
-  margin-bottom: 4px;
+.titre-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 8px 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--secondaire);
+}
+.titre-section .pseudo {
+  font-weight: 600;
+  color: var(--texte);
+}
+.pastille {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--couleur);
+}
+.titre-section .conteneur {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.items {
+  list-style: none;
+  margin: 2px 0;
+  padding: 0;
+}
+.item {
+  gap: 10px;
+  padding-block: 4px;
+}
+.vignette {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: var(--vignette);
+  color: var(--secondaire);
+  overflow: hidden;
+}
+.vignette img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.quand {
+  flex: none;
+  font-size: 12px;
+  color: var(--secondaire);
+}
+.fois {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--survol);
+  font-size: 11px;
+}
+
+.categories label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.categories input {
+  margin: 0;
+}
+.vide {
+  margin: 8px;
+  color: var(--secondaire);
+}
+
+/* ---------- volets : ajouter un compte, réglages ---------- */
+
+.volet {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--separateur);
+}
+.volet + .volet {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.volet summary {
+  list-style: none;
+}
+.volet summary::-webkit-details-marker {
+  display: none;
+}
+.volet .chevron {
+  transform-origin: 50% 50%;
+  transition: transform 0.15s;
+}
+.volet[open] .chevron {
+  transform: rotate(90deg);
+}
+.contenu-volet {
+  padding: 2px 8px 8px 36px;
+}
+.reglage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+}
+.reglage label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#ajout .reglage select {
+  flex: 1;
+  min-width: 0;
+}
+#calme-plage {
+  justify-content: flex-start;
+  gap: 16px;
+}
+#reglages:has(#calme-actif:not(:checked)) #calme-plage {
+  opacity: 0.5;
+}
+.aide {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--secondaire);
+}
+select,
+input[type="time"] {
+  padding: 3px 6px;
+  border: 1px solid var(--separateur);
+  border-radius: 4px;
+  background: var(--bouton);
+}
+.primaire {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-texte);
+  font-weight: 600;
+}
+.primaire:hover {
+  filter: brightness(1.1);
 }
 .masque {
   position: absolute;
@@ -188,74 +368,4 @@ li a > span {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-.fois {
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--carte);
-  color: var(--accent);
-  font-weight: 600;
-}
-.ligne {
-  display: flex;
-  gap: 6px;
-  margin-top: 4px;
-}
-.ligne select {
-  flex: 1;
-  min-width: 0;
-}
-.aide {
-  margin: 4px 0 0;
-  font-size: 11px;
-  color: var(--doux);
-}
-.categories {
-  display: flex;
-  gap: 10px;
-  margin: 0 0 6px;
-  font-size: 12px;
-}
-.categories label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-}
-.note {
-  margin: -2px 0 6px;
-  font-size: 12px;
-  color: var(--accent);
-}
-.bandeau {
-  margin: 8px 0;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--carte);
-  color: var(--doux);
-}
-.reglage {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-}
-fieldset {
-  margin: 10px 0 0;
-  padding: 6px 10px 8px;
-  border: 1px solid var(--ligne);
-  border-radius: 10px;
-}
-legend label {
-  font-weight: 600;
-}
-fieldset .ligne label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-fieldset:has(#calme-actif:not(:checked)) .ligne {
-  opacity: 0.55;
 }

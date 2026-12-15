@@ -6,62 +6,84 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <header>
-      <img src="../icons/icone.svg" alt="" width="28" height="28" />
-      <h1>Gamemasters</h1>
-      <button id="verifier" type="button" title="Vérifier tous les comptes maintenant">Vérifier</button>
+    <header class="tete">
+      <img class="avatar" src="../icons/icone.svg" alt="" width="32" height="32" />
+      <span class="textes">
+        <span class="titre">Gamemasters</span>
+        <span id="resume" class="secondaire"></span>
+      </span>
+      <button id="verifier" class="bouton-icone" type="button" title="Vérifier tous les comptes maintenant" aria-label="Vérifier maintenant">
+        <span data-icone="rafraichir"></span>
+      </button>
     </header>
 
-    <p id="calme" class="bandeau" hidden></p>
+    <div id="calme" class="rangee statique" hidden></div>
 
-    <button id="autoriser" type="button" hidden>Autoriser l'accès à thegamemasters.fr</button>
+    <button id="autoriser" class="rangee attention" type="button" hidden>
+      <span data-icone="alerte"></span>
+      <span class="textes">
+        <span class="titre">Autoriser l'accès à thegamemasters.fr</span>
+        <span class="secondaire">Sans cet accès, l'extension ne peut rien lire.</span>
+      </span>
+    </button>
 
     <div id="comptes"></div>
 
     <details id="ajout-volet" class="volet">
-      <summary>Ajouter un compte</summary>
-      <form id="ajout">
+      <summary class="rangee">
+        <span data-icone="plus"></span>
+        <span class="textes"><span class="titre">Ajouter un compte</span></span>
+        <span class="chevron"><span data-icone="chevron"></span></span>
+      </summary>
+      <form id="ajout" class="contenu-volet">
         <label for="conteneur" class="masque">Conteneur du compte</label>
-        <div class="ligne">
+        <div class="reglage">
           <select id="conteneur"></select>
-          <button type="submit">Se connecter</button>
+          <button type="submit" class="primaire">Se connecter</button>
         </div>
         <p class="aide">Un compte par conteneur Firefox : chacun garde sa propre session.</p>
       </form>
     </details>
 
     <details id="reglages" class="volet">
-      <summary>Réglages</summary>
-      <label class="reglage">
-        Vérifier toutes les
-        <select id="minutes">
-          <option value="1">1 min</option>
-          <option value="2">2 min</option>
-          <option value="5">5 min</option>
-          <option value="10">10 min</option>
-          <option value="15">15 min</option>
-          <option value="30">30 min</option>
-        </select>
-      </label>
-      <p class="aide">Si le site ne répond pas, l'attente double à chaque échec, jusqu'à une heure.</p>
+      <summary class="rangee">
+        <span data-icone="reglages"></span>
+        <span class="textes"><span class="titre">Réglages</span></span>
+        <span class="chevron"><span data-icone="chevron"></span></span>
+      </summary>
+      <div class="contenu-volet">
+        <label class="reglage">
+          <span>Vérifier toutes les</span>
+          <select id="minutes">
+            <option value="1">1 min</option>
+            <option value="2">2 min</option>
+            <option value="5">5 min</option>
+            <option value="10">10 min</option>
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+          </select>
+        </label>
+        <p class="aide">Si le site ne répond pas, l'attente double à chaque échec, jusqu'à une heure.</p>
 
-      <fieldset>
-        <legend><label><input id="calme-actif" type="checkbox" /> Heures calmes</label></legend>
-        <div class="ligne">
+        <label class="reglage">
+          <span>Heures calmes</span>
+          <input id="calme-actif" type="checkbox" />
+        </label>
+        <div id="calme-plage" class="reglage">
           <label>de <input id="calme-debut" type="time" required /></label>
           <label>à <input id="calme-fin" type="time" required /></label>
         </div>
-        <p class="aide">Aucune notification pendant ces heures. Celles qui arrivent sont gardées et montrées au réveil.</p>
-      </fieldset>
+        <p class="aide">Aucune notification pendant ces heures : elles sont gardées et montrées au réveil.</p>
 
-      <label class="reglage">
-        Au clic sur une notification
-        <select id="clic">
-          <option value="deal">la page du deal</option>
-          <option value="marchand">le site du marchand</option>
-        </select>
-      </label>
-      <p class="aide">Le marchand : quand le deal propose un lien vers celui de l'alerte. Sinon, la page du deal.</p>
+        <label class="reglage">
+          <span>Ouvrir au clic</span>
+          <select id="clic">
+            <option value="deal">la page du deal</option>
+            <option value="marchand">le marchand</option>
+          </select>
+        </label>
+        <p class="aide">Le marchand : quand le deal propose un lien vers celui de l'alerte. Sinon, la page du deal.</p>
+      </div>
     </details>
 
     <script src="analyse.js"></script>
