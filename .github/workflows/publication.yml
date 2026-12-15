@@ -1,0 +1,110 @@
+# Publication automatique : chaque version nouvelle sur main est soumise au
+# catalogue d'addons.mozilla.org, puis mise en release GitHub une fois publiée.
+# Jumeau de celui de mister-no-noise : seuls les noms changent, et l'absence
+# des secrets fait sortir en vert au lieu d'échouer.
+#
+# Monter `version` dans extension/manifest.json et package.json, fusionner.
+# Secrets : AMO_API_KEY, AMO_API_SECRET.
+name: Publication
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "47 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publication
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    name: Publier la version du manifeste
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Version du manifeste, déjà publiée ?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Seulement pour savoir s'ils existent : jamais affichés.
+          CLES_PRESENTES: ${{ secrets.AMO_API_KEY != '' && secrets.AMO_API_SECRET != '' }}
+        run: |
+          version=$(node -p "require('./extension/manifest.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "a-publier=non" >> "$GITHUB_OUTPUT"
+            echo "::notice::v$version est déjà publiée : rien à faire. Monter la version pour publier."
+          elif [ "$CLES_PRESENTES" != "true" ]; then
+            echo "a-publier=non" >> "$GITHUB_OUTPUT"
+            echo "::notice::Secrets AMO_API_KEY et AMO_API_SECRET absents : v$version n'est pas soumise."
+          else
+            echo "a-publier=oui" >> "$GITHUB_OUTPUT"
+            echo "::notice::v$version n'est pas publiée : signature et release."
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.a-publier == 'oui'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - if: steps.version.outputs.a-publier == 'oui'
+        run: npm ci --no-audit --no-fund
+
+      - if: steps.version.outputs.a-publier == 'oui'
+        run: npm test
+
+      - if: steps.version.outputs.a-publier == 'oui'
+        run: npm run lint -- --warnings-as-errors
+
+      - name: Soumission à addons.mozilla.org, paquet signé
+        id: paquet
+        if: steps.version.outputs.a-publier == 'oui'
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+          EXIGER_SIGNATURE: "1"
+        run: npm run paquet
+
+      - name: Archive du paquet
+        if: steps.paquet.outputs.signe == 'oui'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        working-directory: web-ext-artifacts
+        run: zip -r "mister-gamemasters-notifs-$VERSION-paquet.zip" "mister-gamemasters-notifs-$VERSION"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.paquet.outputs.signe == 'oui'
+        with:
+          name: mister-gamemasters-notifs-${{ steps.version.outputs.version }}
+          path: web-ext-artifacts/mister-gamemasters-notifs-${{ steps.version.outputs.version }}/
+          if-no-files-found: error
+
+      - name: Release
+        if: steps.paquet.outputs.signe == 'oui'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          dossier="web-ext-artifacts/mister-gamemasters-notifs-$VERSION"
+          test -f "$dossier/mister-gamemasters-notifs-$VERSION.xpi"
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest \
+            --title "Notifs pour Gamemasters $VERSION" \
+            --notes "Installer : depuis addons.mozilla.org (https://addons.mozilla.org/firefox/addon/gamemasters-notifs@mister-guiiug/), ou ouvrir mister-gamemasters-notifs-$VERSION.xpi dans Firefox (142 ou plus récent). Prérequis : être connecté à thegamemasters.fr dans Firefox. Mode d'emploi : INSTALLER.md, dans mister-gamemasters-notifs-$VERSION-paquet.zip." \
+            --generate-notes \
+            "web-ext-artifacts/mister-gamemasters-notifs-$VERSION-paquet.zip" \
+            "$dossier"/*

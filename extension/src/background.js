@@ -130,11 +130,11 @@ function requeteCompte(storeId, url, options = {}) {
 const lireDoc = async (reponse) => new DOMParser().parseFromString(await reponse.text(), "text/html");
 
 async function reglages() {
-  const { minutes = MINUTES_DEFAUT, calme = CALME_DEFAUT, clic = "deal" } = await browser.storage.local.get([
-    "minutes",
-    "calme",
-    "clic",
-  ]);
+  const {
+    minutes = MINUTES_DEFAUT,
+    calme = CALME_DEFAUT,
+    clic = "deal",
+  } = await browser.storage.local.get(["minutes", "calme", "clic"]);
   return { minutes, calme, clic };
 }
 
@@ -337,13 +337,13 @@ async function etatPourFenetre() {
       enAttente: (c.enAttente ?? []).length,
       conteneur:
         c.storeId === DEFAUT
-          ? { nom: "Conteneur par défaut", couleur: "#8f8f9d" }
+          ? { nom: "Onglets normaux", couleur: "#8f8f9d" }
           : parId.has(c.storeId)
             ? { nom: parId.get(c.storeId).name, couleur: parId.get(c.storeId).colorCode }
             : { nom: "Conteneur supprimé", couleur: "#8f8f9d" },
     })),
     disponibles: [
-      ...(comptes.some((c) => c.storeId === DEFAUT) ? [] : [{ storeId: DEFAUT, nom: "Conteneur par défaut" }]),
+      ...(comptes.some((c) => c.storeId === DEFAUT) ? [] : [{ storeId: DEFAUT, nom: "Onglets normaux" }]),
       ...conteneurs
         .filter((c) => !comptes.some((compte) => compte.storeId === c.cookieStoreId))
         .map((c) => ({ storeId: c.cookieStoreId, nom: c.name, couleur: c.colorCode })),
@@ -398,9 +398,9 @@ async function toutLu(storeId) {
   for (const redirect of ["manual", "follow"]) {
     if (!page?.nonLues) break;
     for (const item of page.items.slice(0, page.nonLues)) {
-      await requeteCompte(storeId, `${ORIGINE}/notifications/ouvrir/${encodeURIComponent(item.id)}`, { redirect }).catch(
-        () => {},
-      );
+      await requeteCompte(storeId, `${ORIGINE}/notifications/ouvrir/${encodeURIComponent(item.id)}`, {
+        redirect,
+      }).catch(() => {});
     }
     page = await lire();
   }
@@ -420,7 +420,11 @@ async function ajouterCompte(storeId) {
     const existants = await browser.contextualIdentities.query({});
     let n = 1;
     while (existants.some((c) => c.name === `Gamemasters ${n}`)) n++;
-    const cree = await browser.contextualIdentities.create({ name: `Gamemasters ${n}`, color: "purple", icon: "circle" });
+    const cree = await browser.contextualIdentities.create({
+      name: `Gamemasters ${n}`,
+      color: "purple",
+      icon: "circle",
+    });
     id = cree.cookieStoreId;
   }
   await enFile(async () => {
@@ -515,7 +519,9 @@ browser.runtime.onMessage.addListener((demande) => {
       if (!storeId || typeof demande.categories !== "object") return undefined;
       const categories = { alertes: !!demande.categories.alertes, commentaires: !!demande.categories.commentaires };
       // vus: null → le prochain passage tient tout pour vu : pas de déluge en élargissant.
-      return enFile(() => majCompte(storeId, { categories, vus: null, enAttente: [] })).then(() => verifierCompte(storeId));
+      return enFile(() => majCompte(storeId, { categories, vus: null, enAttente: [] })).then(() =>
+        verifierCompte(storeId),
+      );
     }
     case "vu":
       return enFile(async () => {

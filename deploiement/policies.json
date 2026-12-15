@@ -1,0 +1,11 @@
+{
+  "policies": {
+    "ExtensionSettings": {
+      "{{id}}": {
+        "installation_mode": "force_installed",
+        "install_url": "file:///C:/Firefox/mister-gamemasters-notifs.xpi",
+        "private_browsing": true
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+[
+  {
+    "fichier": "1-notifications.png",
+    "legende": {
+      "fr": "Chaque nouvelle notification de thegamemasters.fr sur le bureau, et les dernières dans la fenêtre de l'extension.",
+      "en-US": "Each new thegamemasters.fr notification on your desktop, and the latest ones in the extension's popup."
+    }
+  },
+  {
+    "fichier": "2-comptes.png",
+    "legende": {
+      "fr": "Un compte ou plusieurs, un par conteneur Firefox ; pour chacun, choisir alertes, commentaires ou les deux.",
+      "en-US": "One account or several, one per Firefox container; for each one, choose alerts, comments or both."
+    }
+  },
+  {
+    "fichier": "3-reglages.png",
+    "legende": {
+      "fr": "Heures calmes, fréquence des vérifications, et un clic qui mène directement au marchand de l'alerte.",
+      "en-US": "Quiet hours, check frequency, and a click that goes straight to the shop of the alert."
+    }
+  }
+]

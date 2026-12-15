@@ -1,4 +1,9 @@
 node_modules/
 web-ext-artifacts/
+.eslintcache
+*.xpi
+*.zip
 _agent/
 .env
+# Laissé par web-ext sign dans le dossier source.
+.amo-upload-uuid

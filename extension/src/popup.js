@@ -134,7 +134,8 @@ function carte(compte) {
 
   const details = [];
   if (!ok && AIDES[compte.etat]) details.push(AIDES[compte.etat]);
-  if (ok && typeof compte.nonLues === "number") details.push(compte.nonLues ? `${compte.nonLues} non lue(s)` : "Tout est lu");
+  if (ok && typeof compte.nonLues === "number")
+    details.push(compte.nonLues ? `${compte.nonLues} non lue(s)` : "Tout est lu");
   if (compte.prochainA && compte.prochainA > Date.now()) details.push(`nouvel essai dans ${dans(compte.prochainA)}`);
   else if (compte.verifieA) details.push(`vérifié ${ilYa(compte.verifieA)}`);
   if (compte.enAttente) details.push(`${compte.enAttente} gardée(s) pour le réveil`);
@@ -176,7 +177,9 @@ function carte(compte) {
               "span",
               { className: "quand" },
               (item.quand ?? "").replace(/^il y a\s*/i, ""),
-              item.fois > 1 ? el("span", { className: "fois", textContent: `×${item.fois}`, title: `Reçue ${item.fois} fois` }) : null,
+              item.fois > 1
+                ? el("span", { className: "fois", textContent: `×${item.fois}`, title: `Reçue ${item.fois} fois` })
+                : null,
             ),
           );
           return el("li", {}, lien);
@@ -210,9 +213,14 @@ function carte(compte) {
   if (compte.etat !== "conteneur") rangees.push(categories(compte));
   if (ok) {
     rangees.push(
-      rangee("sortie", "Se déconnecter…", async () => afficher(await envoyer({ type: "deconnecter", storeId: compte.storeId })), {
-        aide: "Clique « Se déconnecter » sur le site, dans ce conteneur",
-      }),
+      rangee(
+        "sortie",
+        "Se déconnecter…",
+        async () => afficher(await envoyer({ type: "deconnecter", storeId: compte.storeId })),
+        {
+          aide: "Clique « Se déconnecter » sur le site, dans ce conteneur",
+        },
+      ),
     );
   } else if (compte.etat !== "conteneur" && compte.etat !== "permission") {
     const seConnecter = compte.etat === "deconnecte" || !compte.etat;
@@ -229,9 +237,14 @@ function carte(compte) {
     );
   }
   rangees.push(
-    rangee("croix", "Ne plus suivre ce compte", async () => afficher(await envoyer({ type: "retirer", storeId: compte.storeId })), {
-      aide: "La session et le conteneur restent",
-    }),
+    rangee(
+      "croix",
+      "Ne plus suivre ce compte",
+      async () => afficher(await envoyer({ type: "retirer", storeId: compte.storeId })),
+      {
+        aide: "La session et le conteneur restent",
+      },
+    ),
   );
 
   const section = el(

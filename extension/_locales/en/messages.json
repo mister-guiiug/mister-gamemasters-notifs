@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "Notifications for Gamemasters",
+    "description": "Extension name."
+  },
+  "extShortName": {
+    "message": "Gamemasters notifs",
+    "description": "Short extension name."
+  },
+  "extDescription": {
+    "message": "Unofficial extension: thegamemasters.fr notifications (back in stock, price drops, replies) on your desktop, for one or several accounts. Quiet hours, straight to the shop, entirely local. Interface in French.",
+    "description": "Extension description, in the add-ons manager."
+  },
+  "actionTitle": {
+    "message": "Gamemasters notifications",
+    "description": "Tooltip of the toolbar button."
+  }
+}

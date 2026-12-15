@@ -1,18 +1,36 @@
 {
   "name": "mister-gamemasters-notifs",
-  "version": "0.3.2",
+  "version": "1.0.0",
+  "description": "Unofficial Firefox extension: thegamemasters.fr notifications on your desktop, for one or several accounts, entirely local.",
   "private": true,
-  "description": "Extension Firefox locale : les notifications de thegamemasters.fr sur le bureau, une fois connecté.",
   "license": "MIT",
+  "author": "GuiiuG",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "start": "web-ext run --config web-ext-config.mjs",
+    "lint": "web-ext lint --config web-ext-config.mjs",
+    "lint:js": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "node --test",
-    "lint": "web-ext lint --source-dir extension",
-    "start": "web-ext run --source-dir extension --target firefox-desktop",
-    "build": "web-ext build --source-dir extension --artifacts-dir web-ext-artifacts --overwrite-dest",
-    "sign": "node scripts/signer.mjs"
+    "build": "web-ext build --config web-ext-config.mjs --overwrite-dest",
+    "paquet": "node scripts/paquet.mjs",
+    "fiche-amo": "node scripts/fiche-amo.mjs",
+    "captures": "node scripts/captures-amo.mjs"
   },
   "devDependencies": {
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.3",
     "web-ext": "^10.10.0"
+  },
+  "overrides": {
+    "multimatch": {
+      "minimatch": "^11.0.10"
+    }
   }
 }

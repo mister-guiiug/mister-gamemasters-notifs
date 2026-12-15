@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "Notifs pour Gamemasters",
+    "description": "Nom de l'extension."
+  },
+  "extShortName": {
+    "message": "Notifs Gamemasters",
+    "description": "Nom court de l'extension."
+  },
+  "extDescription": {
+    "message": "Extension non officielle : les notifications de thegamemasters.fr (retours en stock, baisses de prix, réponses) sur le bureau, pour un ou plusieurs comptes. Heures calmes, lien direct vers le marchand, tout en local.",
+    "description": "Description de l'extension, dans le gestionnaire de modules."
+  },
+  "actionTitle": {
+    "message": "Notifications Gamemasters",
+    "description": "Info-bulle du bouton de la barre d'outils."
+  }
+}

@@ -1,0 +1,5 @@
+# npm écrit le verrou à sa façon : le reformater le ferait changer à chaque
+# installation.
+package-lock.json
+# Relevés tels quels de pages du site : les reformater les éloignerait du vrai HTML.
+test/fixtures/

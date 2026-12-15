@@ -1,0 +1,51 @@
+# La CI de l'extension, sur chaque PR et sur main.
+#
+# Les gestes qu'on ferait avant de signer l'extension : les tests, ESLint et le
+# format, la validation du manifeste par l'outil de Mozilla (web-ext lint, qui
+# échoue sur un avertissement — comme publication.yml, sans quoi un push vert
+# pourrait bloquer la publication) et le paquet (npm run paquet, sans
+# signature : les clés ne servent qu'à publication.yml).
+#
+# Même nom de job que mister-no-noise et mister-no-prices : c'est le contexte
+# qu'exige le ruleset du compte (CHECKS de scripts/apply-rulesets.mjs, dans
+# dev-pwa-config). Le renommer gèlerait toutes les PR du dépôt.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    name: Tests, lint et paquet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: node --version && npm --version
+
+      - run: npm ci --no-audit --no-fund
+
+      - run: npm test
+
+      - run: npm run lint:js
+
+      - run: npm run format:check
+
+      - run: npm run lint -- --warnings-as-errors
+
+      - run: node scripts/fiche-amo.mjs --verifier
+
+      - run: npm run paquet

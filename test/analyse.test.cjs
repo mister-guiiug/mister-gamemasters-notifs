@@ -57,10 +57,16 @@ describe("classer", () => {
     assert.equal(GMN.classer({ status: 200, url: "https://thegamemasters.fr/notifications" }, ok), "ok");
   });
   it("déconnecté après une redirection vers /connexion", () => {
-    assert.equal(GMN.classer({ status: 200, url: "https://thegamemasters.fr/connexion?suite=%2Fnotifications" }, null), "deconnecte");
+    assert.equal(
+      GMN.classer({ status: 200, url: "https://thegamemasters.fr/connexion?suite=%2Fnotifications" }, null),
+      "deconnecte",
+    );
   });
   it("vérification sur un défi Cloudflare", () => {
-    assert.equal(GMN.classer({ status: 403, url: "https://thegamemasters.fr/notifications", cfMitigated: "challenge" }, null), "verification");
+    assert.equal(
+      GMN.classer({ status: 403, url: "https://thegamemasters.fr/notifications", cfMitigated: "challenge" }, null),
+      "verification",
+    );
   });
   it("erreur sur une panne du site", () => {
     assert.equal(GMN.classer({ status: 502, url: "https://thegamemasters.fr/notifications" }, null), "erreur");
@@ -98,7 +104,8 @@ describe("badge et message", () => {
     const [item] = GMN.lirePage(doc(pageReelle)).items;
     assert.deepEqual(GMN.message(item), {
       titre: "📦 Retour en stock",
-      message: "Console PS5 Slim Édition Numérique 825 Go + manette DualSense (2025, châssis E)\nRueducommerce · 649.95 €",
+      message:
+        "Console PS5 Slim Édition Numérique 825 Go + manette DualSense (2025, châssis E)\nRueducommerce · 649.95 €",
     });
   });
 });
@@ -139,7 +146,10 @@ describe("lireSetCookie", () => {
   });
   it("efface sur une date d'expiration passée, garde une date future", () => {
     assert.equal(GMN.lireSetCookie("a=b; Expires=Thu, 01 Jan 1970 00:00:00 GMT", maintenant).expire, true);
-    const futur = GMN.lireSetCookie("a=b; Expires=Fri, 15 Jan 2027 12:00:00 GMT; HttpOnly; Domain=.thegamemasters.fr", maintenant);
+    const futur = GMN.lireSetCookie(
+      "a=b; Expires=Fri, 15 Jan 2027 12:00:00 GMT; HttpOnly; Domain=.thegamemasters.fr",
+      maintenant,
+    );
     assert.equal(futur.expire, false);
     assert.equal(futur.expirationDate, Date.parse("2027-01-15T12:00:00Z") / 1000);
     assert.equal(futur.httpOnly, true);
@@ -168,11 +178,23 @@ describe("estCookieSession", () => {
 
 describe("badgeGlobal", () => {
   it("additionne les comptes connectés", () => {
-    assert.equal(GMN.badgeGlobal([{ etat: "ok", nonLues: 2 }, { etat: "ok", nonLues: 0, nouvelles: 1 }]), "3");
+    assert.equal(
+      GMN.badgeGlobal([
+        { etat: "ok", nonLues: 2 },
+        { etat: "ok", nonLues: 0, nouvelles: 1 },
+      ]),
+      "3",
+    );
   });
   it("signale un compte à reprendre, pas une déconnexion voulue ni une coupure réseau", () => {
     assert.equal(GMN.badgeGlobal([{ etat: "ok", nonLues: 0 }, { etat: "deconnecte" }]), "!");
-    assert.equal(GMN.badgeGlobal([{ etat: "ok", nonLues: 0 }, { etat: "deconnecte", deconnexionVoulue: true }]), "");
+    assert.equal(
+      GMN.badgeGlobal([
+        { etat: "ok", nonLues: 0 },
+        { etat: "deconnecte", deconnexionVoulue: true },
+      ]),
+      "",
+    );
     assert.equal(GMN.badgeGlobal([{ etat: "hors-ligne" }]), "");
     assert.equal(GMN.badgeGlobal([{}]), "");
   });
@@ -312,7 +334,11 @@ describe("regrouper", () => {
     ]);
     assert.deepEqual(
       groupes.map((g) => [g.id, g.fois]),
-      [["1", 3], ["2", 1], ["5", 1]],
+      [
+        ["1", 3],
+        ["2", 1],
+        ["5", 1],
+      ],
     );
   });
 
