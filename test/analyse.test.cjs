@@ -285,6 +285,12 @@ describe("delaiApresEchecs", () => {
 describe("lienMarchand", () => {
   const deal = doc(lire("deal.html"));
 
+  // Les liens passent par une régie d'affiliation : l'adresse du marchand est dans un paramètre.
+  const destination = (marchand) => {
+    const { searchParams } = new URL(GMN.lienMarchand(deal, marchand));
+    return searchParams.get("ued") ?? searchParams.get("url");
+  };
+
   it("lit le marchand du détail d'une alerte", () => {
     assert.equal(GMN.marchandDuDetail("Darty · 649.99 €"), "Darty");
     assert.equal(GMN.marchandDuDetail("Une réponse à ton commentaire"), null);
@@ -292,20 +298,26 @@ describe("lienMarchand", () => {
   });
 
   it("trouve le lien quand le nom est écrit pareil", () => {
-    assert.match(GMN.lienMarchand(deal, "Darty"), /darty\.com/);
+    assert.equal(
+      destination("Darty"),
+      "https://www.darty.com/nav/achat/console_jeux/univers_ps5/console_ps5/sony_ps5_digital_e.html",
+    );
   });
 
   it("trouve le lien quand le site l'écrit autrement (« Rueducommerce » / « Rue du Commerce »)", () => {
-    assert.match(GMN.lienMarchand(deal, "Rueducommerce"), /rueducommerce\.fr/);
+    assert.equal(destination("Rueducommerce"), "https://www.rueducommerce.fr/p/r24085881416.html");
   });
 
   it("ignore les accents et la casse", () => {
-    assert.match(GMN.lienMarchand(deal, "electro depot"), /electrodepot\.fr/);
+    assert.equal(
+      destination("electro depot"),
+      "https://www.electrodepot.fr/console-de-jeux-sony-ps5-digitale-chassis-e.html",
+    );
   });
 
   it("prend la fiche produit, pas « Panier » ni « Autre lien »", () => {
-    assert.match(GMN.lienMarchand(deal, "Fnac"), /fnac\.com\/a21985466/);
-    assert.match(GMN.lienMarchand(deal, "Cultura"), /search_query/);
+    assert.equal(destination("Fnac"), "https://fnac.com/a21985466");
+    assert.equal(destination("Cultura"), "https://www.cultura.com/search/results?search_query=0711719020837");
   });
 
   it("reconnaît le marchand par son adresse /marchand/ quand le texte ne dit rien", () => {
