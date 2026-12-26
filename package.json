@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "eslint": "^10.17.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "jsdom": "^31.3.0",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
